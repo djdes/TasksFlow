@@ -15,7 +15,7 @@ import { CompareSlider } from "../landing/CompareSlider";
 import type { LandingData } from "../types";
 import { PLAN_FEATURES, PLANS, type PlanId } from "@shared/plans";
 import { LANDING_FAQ as FAQ } from "../landing-faq";
-import { DEFAULT_PRICES, formatRub, monthlyRate, promotionDiscountRub, type PlanPrice, type PricePromotion } from "@shared/billing";
+import { DEFAULT_PRICES, formatRub, monthlyRate, perSeatRub, promotionDiscountRub, type PlanPrice, type PricePromotion } from "@shared/billing";
 
 const BEFORE = [
   "Задачи теряются в чатах и на словах",
@@ -37,6 +37,8 @@ type PricingCard = {
   /** Цена без акции — зачёркнутой рядом. */
   oldPrice: string | null;
   note: string;
+  /** «≈ 33 ₽ за сотрудника» — цена на человека при полной команде тарифа. */
+  perSeat: string | null;
   features: readonly string[];
   cta: string;
   /** "start" — к форме входа в hero, "mail" — письмо в поддержку. */
@@ -53,12 +55,14 @@ function pricingCards(prices: readonly PlanPrice[], promotion: PricePromotion | 
     const rate = monthlyRate(prices, id);
     const month = rate !== null ? Math.round(rate) : null;
     const sale = month !== null && promotion ? month - promotionDiscountRub(month, promotion.percent) : null;
+    const seat = perSeatRub(sale ?? month, PLANS[id].maxUsers);
     return {
       id,
       name: PLANS[id].name,
       price: sale !== null ? formatRub(sale) : month !== null ? formatRub(month) : "по запросу",
       oldPrice: sale !== null && month !== null ? formatRub(month) : null,
       note: rate !== null ? "в месяц" : fallbackNote,
+      perSeat: seat !== null ? `≈ ${formatRub(seat)} за сотрудника, если вас ${PLANS[id].maxUsers}` : null,
       features: PLAN_FEATURES[id],
       cta: rate !== null ? "Попробовать" : "Обсудить",
       action: rate !== null ? "start" : "mail",
@@ -66,7 +70,7 @@ function pricingCards(prices: readonly PlanPrice[], promotion: PricePromotion | 
     };
   };
   return [
-    { id: "start", name: PLANS.start.name, price: "0 ₽", oldPrice: null, note: "навсегда", features: PLAN_FEATURES.start, cta: "Начать бесплатно", action: "start", highlight: false },
+    { id: "start", name: PLANS.start.name, price: "0 ₽", oldPrice: null, note: "навсегда", perSeat: null, features: PLAN_FEATURES.start, cta: "Начать бесплатно", action: "start", highlight: false },
     paid("team", "для команды до 30 человек", true),
     paid("business", "для сети точек", false),
   ];
@@ -226,6 +230,7 @@ export function LandingPage({ data }: { data: LandingData | null }) {
                 {p.price}
               </div>
               <div className="plan-note">{p.note}</div>
+              {p.perSeat && <div className="plan-seat">{p.perSeat}</div>}
               <ul className="plan-features">
                 {p.features.map((f) => (
                   <li key={f}><CheckCircle2 className="w-5 h-5 shrink-0" /><span>{f}</span></li>

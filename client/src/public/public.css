@@ -1011,6 +1011,7 @@ html[data-motion="reduced"] .marquee { -webkit-mask-image: none; mask-image: non
 .plan-name { font-family: var(--tf-display); font-size: 1.15rem; font-weight: 700; }
 .plan-value { margin-top: 14px; font-family: var(--tf-display); font-size: 2.6rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em; }
 .plan-note { margin-top: 6px; color: hsl(var(--muted-foreground)); font-size: 14px; }
+.plan-seat { margin-top: 2px; color: hsl(var(--primary)); font-size: 13.5px; font-weight: 600; }
 .plan-old { display: block; margin-bottom: 4px; font-size: 1rem; font-weight: 600; letter-spacing: 0; color: hsl(var(--muted-foreground)); }
 .plan-promo {
   display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; max-width: 100%;

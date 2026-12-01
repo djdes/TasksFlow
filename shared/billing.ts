@@ -204,6 +204,17 @@ export function daysLabel(days: number): string {
 }
 
 /** «1 990 ₽». Неразрывные пробелы, чтобы сумма не переносилась. */
+/**
+ * Цена на одного человека при полной команде тарифа: «≈ 33 ₽ за сотрудника в месяц».
+ * Якорь для лендинга: 990 ₽ за команду воспринимается дороже, чем 33 ₽ на человека.
+ * Только у тарифа с лимитом людей (у «без лимита» делить не на что) и с ценой больше нуля;
+ * округление вверх — чтобы не обещать меньше, чем выйдет на деле.
+ */
+export function perSeatRub(monthRub: number | null, maxUsers: number | null): number | null {
+  if (monthRub === null || !(monthRub > 0) || maxUsers === null || !(maxUsers > 0)) return null;
+  return Math.ceil(monthRub / maxUsers);
+}
+
 export function formatRub(rub: number): string {
   const digits = String(Math.round(rub)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   return `${digits} ₽`;
