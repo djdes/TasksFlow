@@ -117,15 +117,30 @@ export function setupPublicAssets(app: Express): void {
 
   app.get("/robots.txt", (req: Request, res: Response) => {
     const origin = getPublicTasksflowBaseUrl(req);
-    const body =
-      `User-agent: *\n` +
-      `Allow: /$\n` +
-      `Allow: /blog\n` +
-      `Disallow: /dashboard\n` +
-      `Disallow: /admin\n` +
-      `Disallow: /account\n` +
-      `Disallow: /api\n` +
-      `\nSitemap: ${origin}/sitemap.xml\n`;
-    res.status(200).set({ "Content-Type": "text/plain; charset=utf-8" }).end(body);
+    res.status(200).set({ "Content-Type": "text/plain; charset=utf-8" }).end(buildRobotsTxt(origin));
   });
+}
+
+/**
+ * Метки рекламы и переходов, которые Яндекс склеивает с чистым адресом
+ * (`Clean-param`): без неё `/?utm_source=tg` и `/?ysclid=…` (Яндекс дописывает
+ * его к ссылкам из выдачи) — отдельные страницы-дубли в индексе. Google
+ * директиву пропускает. Параметры, от которых зависит страница, сюда не класть.
+ */
+export const ROBOTS_CLEAN_PARAMS =
+  "utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&ysclid&gclid&fbclid&etext&_openstat";
+
+export function buildRobotsTxt(origin: string): string {
+  return (
+    `User-agent: *\n` +
+    `Content-Signal: search=yes, ai-input=yes, ai-train=no\n` +
+    `Allow: /$\n` +
+    `Allow: /blog\n` +
+    `Disallow: /dashboard\n` +
+    `Disallow: /admin\n` +
+    `Disallow: /account\n` +
+    `Disallow: /api\n` +
+    `Clean-param: ${ROBOTS_CLEAN_PARAMS} /\n` +
+    `\nSitemap: ${origin}/sitemap.xml\n`
+  );
 }
