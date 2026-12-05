@@ -47,6 +47,8 @@ function renderHead(input: HeadInput): string {
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(description)}" />`,
     `<link rel="canonical" href="${esc(canonical)}" />`,
+    // Лента блога: браузерные читалки и боты находят её сами.
+    `<link rel="alternate" type="application/rss+xml" title="Блог TasksFlow" href="${esc(new URL(canonical).origin)}/blog/rss.xml" />`,
     ...(prev ? [`<link rel="prev" href="${esc(prev)}" />`] : []),
     ...(next ? [`<link rel="next" href="${esc(next)}" />`] : []),
     `<meta property="og:type" content="${type}" />`,

@@ -3,6 +3,7 @@
  *   GET /og/:slug.svg  — обложка статьи (SVG), /og/:slug.png — она же для og:image
  *   GET /sitemap.xml   — карта сайта (лендинг + блог + категории + статьи)
  *   GET /robots.txt    — robots + ссылка на sitemap
+ *   GET /blog/rss.xml — лента блога RSS 2.0 (server/rss.ts)
  *   GET /llms.txt      — описание сайта для ИИ-помощников (server/llms-txt.ts)
  *   GET /<ключ>.txt    — ключ IndexNow (server/indexnow.ts)
  *
@@ -16,6 +17,7 @@ import { getPublicTasksflowBaseUrl } from "./public-urls";
 import { LEGAL_DOCS } from "../client/src/public/legal";
 import { buildLlmsTxt } from "./llms-txt";
 import { indexNowKey } from "./indexnow";
+import { buildBlogRss } from "./rss";
 
 export function setupPublicAssets(app: Express): void {
   // Обложка статьи: /og/:slug.svg — для страниц сайта, /og/:slug.png — для
@@ -95,6 +97,15 @@ export function setupPublicAssets(app: Express): void {
         .join("\n") +
       `\n</urlset>\n`;
     res.status(200).set({ "Content-Type": "application/xml; charset=utf-8" }).end(xml);
+  });
+
+  // Лента блога. Регистрируется раньше SSR, иначе /blog/:slug принял бы «rss.xml» за статью.
+  app.get("/blog/rss.xml", (req: Request, res: Response) => {
+    const body = buildBlogRss(getPublicTasksflowBaseUrl(req), getAllPosts());
+    res
+      .status(200)
+      .set({ "Content-Type": "application/rss+xml; charset=utf-8", "Cache-Control": "public, max-age=3600" })
+      .end(body);
   });
 
   // Без этого маршрута адрес отдавал оболочку кабинета (HTML с кодом 200).
