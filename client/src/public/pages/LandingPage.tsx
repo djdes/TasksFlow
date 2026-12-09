@@ -14,7 +14,7 @@ import { FeatureBento } from "../landing/FeatureBento";
 import { CompareSlider } from "../landing/CompareSlider";
 import type { LandingData } from "../types";
 import { PLAN_FEATURES, PLANS, type PlanId } from "@shared/plans";
-import { LANDING_FAQ as FAQ } from "../landing-faq";
+import { LANDING_FAQ as FAQ, priceAnswer, promotionUntil } from "../landing-faq";
 import { DEFAULT_PRICES, formatRub, monthlyRate, promotionDiscountRub, type PlanPrice, type PricePromotion } from "@shared/billing";
 
 const BEFORE = [
@@ -70,18 +70,6 @@ function pricingCards(prices: readonly PlanPrice[], promotion: PricePromotion | 
     paid("team", "для команды до 30 человек", true),
     paid("business", "для сети точек", false),
   ];
-}
-
-/** «до 31 октября» — по Москве, одинаково на сервере и в браузере. */
-const promotionUntil = (p: PricePromotion) =>
-  new Date((p.endsAt - 1) * 1000).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow", day: "numeric", month: "long" });
-
-/** «Сколько стоит?» с настоящей ценой: «от 990 ₽ в месяц». */
-function priceAnswer(prices: readonly PlanPrice[], promotion: PricePromotion | null): string {
-  const rates = (["team", "business"] as const).map((id) => monthlyRate(prices, id)).filter((r): r is number => r !== null);
-  const from = rates.length ? ` — от ${formatRub(Math.round(Math.min(...rates)))} в месяц` : "";
-  const sale = promotion ? ` Сейчас акция: −${promotion.percent} % на все тарифы до ${promotionUntil(promotion)}.` : "";
-  return `Тариф «${PLANS.start.name}» — 0 ₽: до ${PLANS.start.maxUsers} сотрудников, без срока. Платные тарифы${from}, оплата картой или СБП прямо в кабинете, условия — в публичной оферте.${sale}`;
 }
 
 const BUSINESS_SUBJECT = `TasksFlow ${PLANS.business.name}: подключение сети точек`;

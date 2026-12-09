@@ -9,6 +9,7 @@ import { clusterTitle } from "./clusters";
 import type { BlogIndexData, ArticleData, LegalData, LandingData, PostFull } from "./types";
 import { DEFAULT_PRICES, priceFor, type PlanPrice } from "@shared/billing";
 import { PLANS } from "@shared/plans";
+import { landingFaqWithPrice } from "./landing-faq";
 
 export const SITE_NAME = "TasksFlow";
 export const DEFAULT_DESCRIPTION =
@@ -182,7 +183,12 @@ export function buildHead(route: MatchedRoute, data: unknown, origin: string): s
         title: "TasksFlow — контроль задач для выездных и линейных сотрудников",
         description: DEFAULT_DESCRIPTION,
         canonical: `${origin}/`,
-        jsonLdBlocks: [organizationLd(origin), softwareApplicationLd(origin, (data as LandingData | undefined)?.prices ?? undefined)],
+        jsonLdBlocks: [
+          organizationLd(origin),
+          softwareApplicationLd(origin, (data as LandingData | undefined)?.prices ?? undefined),
+          // Вопросы — ровно те, что видны в блоке FAQ главной (тот же текст, та же цена).
+          faqLd(landingFaqWithPrice((data as LandingData | undefined)?.prices ?? DEFAULT_PRICES, (data as LandingData | undefined)?.promotion ?? null)),
+        ],
       });
 
     case "blog-index": {

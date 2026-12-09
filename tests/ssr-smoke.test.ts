@@ -6,6 +6,8 @@ import { describe, it, expect } from "vitest";
 import { render, matchRoute } from "../client/src/public/entry-server";
 import { loadRouteData } from "../server/public-data";
 import { buildHead } from "../client/src/public/seo";
+import { LANDING_FAQ, priceAnswer } from "../client/src/public/landing-faq";
+import { DEFAULT_PRICES } from "../shared/billing";
 
 const ORIGIN = "https://tasksflow.ru";
 
@@ -77,6 +79,18 @@ describe("SSR render", () => {
 });
 
 describe("buildHead", () => {
+  it("главная → FAQPage с теми же вопросами и ценой, что видны в блоке FAQ", () => {
+    const head = buildHead({ key: "landing", params: {} }, { featuredPosts: [], totalPosts: 0 }, ORIGIN);
+    const blocks = [...head.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+    const faq = blocks.find((b) => b["@type"] === "FAQPage");
+    expect(faq).toBeTruthy();
+    const names = faq.mainEntity.map((q: { name: string }) => q.name);
+    for (const it of LANDING_FAQ) expect(names).toContain(it.q);
+    const price = faq.mainEntity.find((q: { name: string }) => q.name === "Сколько стоит?");
+    expect(price.acceptedAnswer.text).toBe(priceAnswer(DEFAULT_PRICES, null));
+    expect(price.acceptedAnswer.text).toMatch(/от \d[\d\s\u00a0\u202f]*₽ в месяц/);
+  });
+
   it("статья с FAQ → BlogPosting + FAQPage + og:image", () => {
     const post = {
       slug: "test", title: "Тестовая статья", description: "Описание", date: "2026-01-01",
