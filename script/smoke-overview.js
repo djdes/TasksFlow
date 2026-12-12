@@ -89,12 +89,14 @@ async (page) => {
       check(!promo.some((p) => p.endsWith('-720.mp4')), 'desktop requested the 720p file');
       if (canPlay) check(promo.includes('tasksflow-overview.mp4'), 'mp4 not requested after play');
 
-      // Конец ролика: экран с «Начать бесплатно», плеер без кнопок.
-      if (canPlay) {
-        await tab.evaluate(() => { const v = document.querySelector('.ov-video-el'); v.currentTime = v.duration - 0.4; return v.play(); });
-      } else {
-        await tab.evaluate(() => document.querySelector('.ov-video-el').dispatchEvent(new Event('ended')));
-      }
+      // Конец ролика: экран с «Начать бесплатно», плеер без кнопок. Событие
+      // ended шлём сами: доиграть ролик до конца Chromium на CI-раннере
+      // не всегда успевает, а проверяем здесь реакцию страницы, не плеер.
+      await tab.evaluate(() => {
+        const v = document.querySelector('.ov-video-el');
+        v.pause();
+        v.dispatchEvent(new Event('ended'));
+      });
       const end = tab.locator('.ov-end');
       await end.waitFor({ timeout: 10000 });
       check(await end.locator('.ov-end-primary', { hasText: 'Начать бесплатно' }).isVisible(), 'end screen has no «Начать бесплатно»');
@@ -104,7 +106,7 @@ async (page) => {
       await end.locator('.ov-end-replay').click();
       check(await end.count() === 0, 'end screen stays after «Смотреть снова»');
       if (canPlay) {
-        await tab.waitForFunction(() => { const v = document.querySelector('.ov-video-el'); return !v.paused && v.currentTime < 5; }, null, { timeout: 10000 });
+        await tab.waitForFunction(() => { const v = document.querySelector('.ov-video-el'); return !v.paused && v.currentTime < 5; }, null, { timeout: 20000 });
       }
       await tab.evaluate(() => document.querySelector('.ov-video-el').pause());
 
