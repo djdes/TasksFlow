@@ -10,6 +10,8 @@ import type { BlogIndexData, ArticleData, LegalData, LandingData, PostFull } fro
 import { DEFAULT_PRICES, priceFor, type PlanPrice } from "@shared/billing";
 import { PLANS } from "@shared/plans";
 import { landingFaqWithPrice } from "./landing-faq";
+import { OVERVIEW_WHAT } from "./landing/overview-content";
+import { PROMO_VIDEO } from "./promo-video.generated";
 
 export const SITE_NAME = "TasksFlow";
 export const DEFAULT_DESCRIPTION =
@@ -131,6 +133,22 @@ export function softwareApplicationLd(origin: string, prices: readonly PlanPrice
   };
 }
 
+/** Видео-обзор с главной: сниппет с превью в поиске Яндекса и Google. */
+export function promoVideoLd(origin: string) {
+  const sec = Math.round(PROMO_VIDEO.duration);
+  return {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    name: "Обзор TasksFlow: задачи, фотоотчёты и премии",
+    description: OVERVIEW_WHAT,
+    thumbnailUrl: `${origin}${PROMO_VIDEO.poster}`,
+    contentUrl: `${origin}${PROMO_VIDEO.src}`,
+    uploadDate: PROMO_VIDEO.published,
+    duration: `PT${Math.floor(sec / 60)}M${sec % 60}S`,
+    inLanguage: "ru",
+  };
+}
+
 export function faqLd(items: { q: string; a: string }[]) {
   return {
     "@context": "https://schema.org",
@@ -186,6 +204,7 @@ export function buildHead(route: MatchedRoute, data: unknown, origin: string): s
         jsonLdBlocks: [
           organizationLd(origin),
           softwareApplicationLd(origin, (data as LandingData | undefined)?.prices ?? undefined),
+          promoVideoLd(origin),
           // Вопросы — ровно те, что видны в блоке FAQ главной (тот же текст, та же цена).
           faqLd(landingFaqWithPrice((data as LandingData | undefined)?.prices ?? DEFAULT_PRICES, (data as LandingData | undefined)?.promotion ?? null)),
         ],
