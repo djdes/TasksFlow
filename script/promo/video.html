@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>TasksFlow — видео-обзор (сцена для рендера)</title>
+<!--
+  Сцена видео-обзора 1920×1080. Ничего не анимируется само: render(t) из
+  JS выставляет каждый кадр по времени t (секунды), поэтому рендер покадровый
+  и детерминированный (script/promo/video.mjs). Данные — window.setup(data):
+  тайминги строк озвучки, сцены и рамки элементов со снимков (capture.mjs).
+-->
+<style>
+@font-face { font-family: "Onest"; font-weight: 500; src: url("../../node_modules/@fontsource/onest/files/onest-cyrillic-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Onest"; font-weight: 700; src: url("../../node_modules/@fontsource/onest/files/onest-cyrillic-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Onest"; font-weight: 800; src: url("../../node_modules/@fontsource/onest/files/onest-cyrillic-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Onest"; font-weight: 700; src: url("../../node_modules/@fontsource/onest/files/onest-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+@font-face { font-family: "Onest"; font-weight: 800; src: url("../../node_modules/@fontsource/onest/files/onest-latin-800-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+@font-face { font-family: "Manrope"; font-weight: 500; src: url("../../node_modules/@fontsource/manrope/files/manrope-cyrillic-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 600; src: url("../../node_modules/@fontsource/manrope/files/manrope-cyrillic-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 700; src: url("../../node_modules/@fontsource/manrope/files/manrope-cyrillic-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 500; src: url("../../node_modules/@fontsource/manrope/files/manrope-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+@font-face { font-family: "Manrope"; font-weight: 700; src: url("../../node_modules/@fontsource/manrope/files/manrope-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+
+:root {
+  --indigo: #5566f6;
+  --indigo-2: #7c8cff;
+  --violet: #8b5cf6;
+  --ink: #0a0f2e;
+  --green: #34d399;
+  --amber: #fbbf24;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+body { font-family: "Manrope", sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+.abs { position: absolute; }
+
+/* ---------- Фон ---------- */
+.bg { position: absolute; inset: 0; background:
+  radial-gradient(1200px 800px at 20% 10%, #1b2266 0%, transparent 60%),
+  radial-gradient(1000px 700px at 90% 100%, #23165c 0%, transparent 60%),
+  linear-gradient(160deg, #0b1236 0%, #080c26 100%); }
+.orb { position: absolute; border-radius: 50%; filter: blur(90px); }
+.orb-a { width: 720px; height: 720px; background: rgba(85, 102, 246, 0.42); }
+.orb-b { width: 620px; height: 620px; background: rgba(139, 92, 246, 0.30); }
+.grid { position: absolute; inset: 0; opacity: 0.09;
+  background-image: linear-gradient(rgba(255,255,255,.6) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.6) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(1100px 700px at 50% 45%, #000 20%, transparent 75%); }
+
+/* ---------- Шапка ролика ---------- */
+.brand { left: 84px; top: 56px; display: flex; align-items: center; gap: 14px; font-family: "Onest"; font-weight: 800; font-size: 34px; letter-spacing: -0.02em; }
+.brand .flow { color: var(--indigo-2); }
+.mark { width: 48px; height: 48px; }
+.chip { right: 84px; top: 58px; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 22px 0 8px; border-radius: 999px;
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); font-weight: 700; font-size: 22px; backdrop-filter: blur(8px); }
+.chip .n { width: 34px; height: 34px; border-radius: 50%; background: var(--indigo); display: grid; place-items: center; font-family: "Onest"; font-size: 18px; }
+.site { right: 84px; bottom: 44px; font-weight: 700; font-size: 20px; color: rgba(255,255,255,0.6); display: flex; align-items: center; gap: 10px; }
+
+/* ---------- Ноутбук ---------- */
+.laptop { left: 96px; top: 176px; width: 1132px; }
+.laptop .lid { width: 1132px; height: 718px; padding: 14px; border-radius: 26px; background: linear-gradient(180deg, #2a2f4a, #161a2e);
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.12) inset, 0 50px 120px -30px rgba(0,0,0,0.8), 0 0 120px -20px rgba(85,102,246,0.45); }
+.laptop .screen { width: 1104px; height: 690px; border-radius: 12px; overflow: hidden; position: relative; background: #f4f5f9; }
+.laptop .base { margin: 0 auto; width: 1290px; margin-left: -79px; height: 24px; border-radius: 0 0 30px 30px;
+  background: linear-gradient(180deg, #3a4060 0%, #1d2238 70%); box-shadow: 0 30px 60px -20px rgba(0,0,0,0.8); position: relative; }
+.laptop .base::after { content: ""; position: absolute; left: 50%; top: 0; width: 190px; height: 9px; margin-left: -95px; border-radius: 0 0 12px 12px; background: #141829; }
+
+/* ---------- Телефон ---------- */
+.phone { left: 418px; top: 100px; width: 424px; height: 890px; padding: 12px; border-radius: 64px; background: linear-gradient(160deg, #31375a, #141829);
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.14) inset, 0 50px 120px -30px rgba(0,0,0,0.85), 0 0 120px -10px rgba(85,102,246,0.5); }
+.phone .screen { width: 400px; height: 866px; border-radius: 52px; overflow: hidden; position: relative; background: #f4f5f9; }
+/* Выноска премии рядом с телефоном */
+.callout { display: flex; align-items: center; gap: 16px; padding: 16px 24px 16px 16px; border-radius: 22px; background: #fff; color: #10142c; box-shadow: 0 24px 50px -18px rgba(0,0,0,0.6); }
+.callout .ico { width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(180deg, #fcd34d, #f59e0b); display: grid; place-items: center; color: #422006; font-weight: 800; font-size: 26px; }
+.callout small { display: block; font-size: 17px; font-weight: 600; color: #667; }
+.callout b { display: block; font-family: "Onest"; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
+
+/* Холст экрана: в размерах снимка (CSS px окна), масштабируется в экран. */
+.canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.canvas img.shot { position: absolute; left: 0; top: 0; display: block; }
+.clip { position: absolute; overflow: hidden; }
+.clip img { position: absolute; display: block; }
+.hl { position: absolute; border-radius: 14px; border: 3px solid var(--indigo-2); box-shadow: 0 0 0 6px rgba(124,140,255,0.22), 0 0 34px rgba(124,140,255,0.55); pointer-events: none; }
+.tap { position: absolute; width: 0; height: 0; }
+.tap i { position: absolute; border-radius: 50%; }
+.tap .dot { width: 34px; height: 34px; left: -17px; top: -17px; background: rgba(85,102,246,0.55); border: 3px solid #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+.tap .ring { width: 34px; height: 34px; left: -17px; top: -17px; border: 3px solid rgba(85,102,246,0.9); }
+.dim { position: absolute; inset: 0; background: rgba(9,12,30,0.45); }
+
+/* Уведомления на телефоне (как push/Telegram) */
+.note { position: absolute; left: 12px; width: 366px; border-radius: 22px; padding: 14px 16px; background: rgba(250,250,255,0.96); color: #10142c;
+  box-shadow: 0 20px 40px -14px rgba(0,0,0,0.45); font-size: 15px; line-height: 1.35; }
+.note .app { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #5b6180; margin-bottom: 6px; }
+.note .app svg { width: 20px; height: 20px; }
+.note .app .time { margin-left: auto; font-weight: 600; }
+.note b { display: block; font-size: 16px; margin-bottom: 2px; }
+.note .tg { color: #229ed9; }
+
+/* ---------- Правая колонка: шаги главы ---------- */
+.side { left: 1290px; top: 300px; width: 540px; }
+.side-title { display: flex; align-items: center; gap: 14px; font-family: "Onest"; font-weight: 700; font-size: 30px; letter-spacing: -0.01em; margin-bottom: 28px; }
+.side-title .ico { width: 48px; height: 48px; border-radius: 14px; background: rgba(124,140,255,0.16); border: 1px solid rgba(124,140,255,0.35); display: grid; place-items: center; }
+.side-title .ico svg { width: 26px; height: 26px; color: #aeb7ff; }
+.steps { list-style: none; position: relative; }
+.step { display: flex; align-items: flex-start; gap: 18px; padding: 12px 0; font-size: 26px; font-weight: 600; line-height: 1.25; }
+.step .b { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-family: "Onest"; font-weight: 700; font-size: 18px; position: relative; }
+.step .b .num, .step .b .ok { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; }
+.step .b .num { border: 2px solid rgba(255,255,255,0.25); color: rgba(255,255,255,0.6); }
+.step .b .ok { background: var(--green); color: #052e1c; }
+.step .b .ok svg { width: 22px; height: 22px; }
+.step .tx { padding-top: 3px; }
+.step .sub { display: block; font-size: 19px; font-weight: 500; color: var(--green); margin-top: 4px; }
+
+/* ---------- Субтитры ---------- */
+.cap { left: 50%; bottom: 40px; transform: translateX(-50%); max-width: 1300px; padding: 14px 30px; border-radius: 18px; background: rgba(8,10,28,0.72);
+  border: 1px solid rgba(255,255,255,0.10); font-size: 32px; font-weight: 700; line-height: 1.3; text-align: center; letter-spacing: -0.005em; white-space: nowrap; }
+.cap .w { color: rgba(255,255,255,0.55); }
+.cap .w.on { color: #fff; }
+
+/* ---------- Заставка и финал ---------- */
+.center { left: 0; right: 0; text-align: center; }
+.big-brand { display: inline-flex; align-items: center; gap: 26px; font-family: "Onest"; font-weight: 800; font-size: 120px; letter-spacing: -0.035em; }
+.big-brand .mark { width: 128px; height: 128px; }
+.big-brand .flow { color: var(--indigo-2); }
+.title { font-family: "Onest"; font-weight: 700; font-size: 56px; letter-spacing: -0.02em; line-height: 1.15; }
+.title em { font-style: normal; color: var(--indigo-2); }
+.lead { font-size: 30px; font-weight: 500; color: rgba(255,255,255,0.72); }
+.pills { display: inline-flex; gap: 14px; }
+.pill { display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 22px; border-radius: 999px; font-size: 22px; font-weight: 700; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); }
+.pill svg { width: 22px; height: 22px; color: var(--green); }
+.contact { display: inline-block; padding: 30px 56px; border-radius: 28px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); }
+.contact .url { font-family: "Onest"; font-weight: 800; font-size: 64px; letter-spacing: -0.02em; }
+.contact .row { margin-top: 10px; font-size: 24px; color: rgba(255,255,255,0.75); font-weight: 600; }
+.contact .row b { color: #fff; }
+.card { position: absolute; border-radius: 20px; background: #fff; color: #10142c; box-shadow: 0 30px 60px -20px rgba(0,0,0,0.6); }
+.csv { width: 300px; padding: 18px 20px; display: flex; gap: 16px; align-items: center; font-size: 18px; font-weight: 700; }
+.csv .file { width: 52px; height: 60px; border-radius: 10px; background: #16a34a; color: #fff; display: grid; place-items: center; font-size: 15px; font-weight: 800; }
+.csv small { display: block; font-size: 15px; font-weight: 600; color: #667; margin-top: 2px; }
+.coin { position: absolute; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px; background: linear-gradient(180deg, #fcd34d, #f59e0b);
+  color: #422006; font-weight: 800; font-size: 20px; box-shadow: 0 10px 24px -8px rgba(245,158,11,0.8); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg"></div>
+  <div class="orb orb-a" id="orbA"></div>
+  <div class="orb orb-b" id="orbB"></div>
+  <div class="grid"></div>
+
+  <div class="brand abs" id="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5566f6"/><path d="M8 12V9.5A1.5 1.5 0 0 1 9.5 8H12M20 8h2.5A1.5 1.5 0 0 1 24 9.5V12M24 20v2.5a1.5 1.5 0 0 1-1.5 1.5H20M12 24H9.5A1.5 1.5 0 0 1 8 22.5V20" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path d="m11.5 16.5 3 3 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Tasks<span class="flow">Flow</span></span>
+  </div>
+  <div class="chip abs" id="chip"><span class="n" id="chipN">1</span><span id="chipT"></span></div>
+  <div class="site abs" id="site">tasksflow.ru</div>
+
+  <div class="laptop abs" id="laptop"><div class="lid"><div class="screen" id="laptopScreen"><div class="canvas" id="laptopCanvas"></div></div></div><div class="base"></div></div>
+  <div class="phone abs" id="phone"><div class="screen" id="phoneScreen"><div class="canvas" id="phoneCanvas"></div></div></div>
+
+  <div class="side abs" id="side">
+    <div class="side-title"><span class="ico" id="sideIco"></span><span id="sideTitle"></span></div>
+    <ol class="steps" id="steps"></ol>
+  </div>
+
+  <div class="abs center" id="intro" style="top:300px">
+    <div class="big-brand" id="introBrand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5566f6"/><path d="M8 12V9.5A1.5 1.5 0 0 1 9.5 8H12M20 8h2.5A1.5 1.5 0 0 1 24 9.5V12M24 20v2.5a1.5 1.5 0 0 1-1.5 1.5H20M12 24H9.5A1.5 1.5 0 0 1 8 22.5V20" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path id="introCheck" d="m11.5 16.5 3 3 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="16" stroke-dashoffset="16"/></svg>
+      <span>Tasks<span class="flow">Flow</span></span>
+    </div>
+    <div class="title" id="introTitle" style="margin-top:44px">Задачи, <em>фотоотчёты</em> и премии для команды</div>
+    <div class="lead" id="introLead" style="margin-top:22px">Как это работает: у руководителя и у сотрудника</div>
+  </div>
+
+  <div class="abs center" id="outro" style="top:170px">
+    <div class="big-brand" id="outroBrand" style="font-size:96px">
+      <svg class="mark" viewBox="0 0 32 32" style="width:104px;height:104px" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5566f6"/><path d="M8 12V9.5A1.5 1.5 0 0 1 9.5 8H12M20 8h2.5A1.5 1.5 0 0 1 24 9.5V12M24 20v2.5a1.5 1.5 0 0 1-1.5 1.5H20M12 24H9.5A1.5 1.5 0 0 1 8 22.5V20" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path d="m11.5 16.5 3 3 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Tasks<span class="flow">Flow</span></span>
+    </div>
+    <div class="title" id="outroTitle" style="margin-top:34px">Бесплатно для команды до <em>5 человек</em></div>
+    <div id="outroPills" style="margin-top:30px"><div class="pills">
+      <span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Запуск за день</span>
+      <span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Без обучения</span>
+      <span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Карта не нужна</span>
+    </div></div>
+    <div id="outroContact" style="margin-top:46px"><div class="contact">
+      <div class="url">tasksflow.ru</div>
+      <div class="row">Демо без регистрации — <b>tasksflow.ru/demo</b></div>
+      <div class="row"><b id="outroMail">support@tasksflow.ru</b></div>
+    </div></div>
+  </div>
+
+  <div class="callout abs" id="callout" style="left:872px;top:118px"><span class="ico">₽</span><span><small>Премии Анны</small><b id="calloutNum">1400 ₽</b></span></div>
+  <div class="cap abs" id="cap"></div>
+</div>
+
+<script>
+// ---------- Помощники времени ----------
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+const easeIn = (x) => x * x * x;
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const lerp = (a, b, k) => a + (b - a) * k;
+/** Плавное появление/исчезание окна [a, b] с фронтами fade секунд. */
+const win = (t, a, b, fade = 0.3) => Math.min(easeOut(seg(t, a, a + fade)), 1 - easeIn(seg(t, b - fade, b)));
+const $ = (id) => document.getElementById(id);
+
+const ICONS = {
+  admin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+};
+
+let D; // данные из video.mjs
+const L = {}; // строки озвучки по id: {start, end}
+const T = (id, k = 0) => L[id].start + (L[id].end - L[id].start) * k;
+const S = {}; // сцены по id: {start, end}
+
+/** Рамка элемента со снимка (+ поля). Несколько ключей — общая рамка. */
+function box(shot, keys, pad = 8) {
+  const marks = D.boxes[shot].marks;
+  const list = (Array.isArray(keys) ? keys : [keys]).map((k) => marks[k]);
+  const x1 = Math.min(...list.map((b) => b.x)) - pad;
+  const y1 = Math.min(...list.map((b) => b.y)) - pad;
+  const x2 = Math.max(...list.map((b) => b.x + b.width)) + pad;
+  const y2 = Math.max(...list.map((b) => b.y + b.height)) + pad;
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
+}
+
+// ---------- Сценарий: что на экране в каждой сцене ----------
+// screens — смена снимков; reveal — кусок другого снимка поверх (вписывание
+// текста «шторкой» или замена цифры); zoom — приближение к точке снимка;
+// hl — подсветка; tap — касание; steps — пункты справа с моментом включения.
+function buildScript() {
+  const sc = {};
+  sc.task = {
+    device: 'laptop', side: ['admin', 'Кабинет руководителя'],
+    screens: [['admin-new-empty', S.task.start - 1]],
+    reveal: [
+      { img: 'admin-new-filled', box: box('admin-new-filled', 'title', 0), from: T('task-1', 0.12), to: T('task-1', 0.38), wipe: true },
+      { img: 'admin-new-filled', box: box('admin-new-filled', 'worker', 0), from: T('task-1', 0.45), to: T('task-1', 0.52) },
+      { img: 'admin-new-filled', box: box('admin-new-filled', 'due', 0), from: T('task-1', 0.72), to: T('task-1', 0.79) },
+    ],
+    zoom: [[S.task.start, 1, 720, 450], [T('task-1', 0.06), 1.42, 765, 470], [T('task-2', 0), 1.42, 765, 470], [T('task-2', 0.25), 1.42, 765, 600], [S.task.end - 0.2, 1.42, 765, 600]],
+    hl: [
+      [box('admin-new-filled', 'title'), T('task-1', 0.08), T('task-1', 0.44)],
+      [box('admin-new-filled', 'worker'), T('task-1', 0.42), T('task-1', 0.7)],
+      [box('admin-new-filled', 'due'), T('task-1', 0.68), T('task-1', 1) + 0.25],
+      [box('admin-new-filled', 'photo'), T('task-2', 0), T('task-2', 0.34)],
+      [box('admin-new-filled', 'more'), T('task-2', 0.32), T('task-2', 0.64)],
+      [box('admin-new-filled', 'bonus'), T('task-2', 0.62), S.task.end],
+    ],
+    tap: [[box('admin-new-filled', 'worker', 0), T('task-1', 0.43)], [box('admin-new-filled', 'due', 0), T('task-1', 0.69)]],
+    steps: [
+      ['Что сделать', T('task-1', 0.1)],
+      ['Кому', T('task-1', 0.44)],
+      ['Срок', T('task-1', 0.7)],
+      ['Фото-пример и чек-лист', T('task-2', 0.02), 'фото — у каждой копии'],
+      ['Премия за выполнение', T('task-2', 0.64)],
+    ],
+  };
+  sc.repeat = {
+    device: 'laptop', side: ['admin', 'Кабинет руководителя'],
+    screens: [['admin-new-filled', S.repeat.start - 1], ['admin-new-recurring', S.repeat.start + 0.55]],
+    zoom: [[S.repeat.start, 1.42, 765, 600], [S.repeat.start + 0.45, 1.42, 765, 420], [T('repeat-1', 0.55), 1.42, 765, 500], [S.repeat.end, 1.42, 765, 540]],
+    hl: [
+      [box('admin-new-recurring', 'tab'), S.repeat.start + 0.15, T('repeat-1', 0.3)],
+      [box('admin-new-recurring', 'schedule', 14), T('repeat-1', 0.28), T('repeat-1', 0.8)],
+      [box('admin-new-recurring', 'question', 14), T('repeat-1', 0.78), S.repeat.end],
+    ],
+    tap: [[box('admin-new-recurring', 'tab', 0), S.repeat.start + 0.4]],
+    steps: [
+      ['Каждый день или по дням недели', T('repeat-1', 0.3)],
+      ['Напоминание в своё время', T('repeat-1', 0.62)],
+      ['Свой вопрос: «Кто заполняет?»', T('repeat-1', 0.8)],
+    ],
+  };
+  sc.worker = {
+    device: 'phone', side: ['phone', 'Телефон сотрудника'],
+    screens: [
+      ['worker-tasks', S.worker.start - 1],
+      ['worker-task', T('worker-2', 0.02)],
+      ['worker-task-photo', T('worker-2', 0.42)],
+      ['worker-done-toast', T('worker-2', 0.86)],
+      ['worker-login', T('worker-3', 0)],
+    ],
+    hl: [
+      [box('worker-tasks', 'start', 64), T('worker-1', 0.25), T('worker-1', 0.62), 22],
+      [box('worker-tasks', ['first', 'second'], 14), T('worker-1', 0.6), T('worker-2', 0)],
+      [box('worker-task-photo', 'done', 4), T('worker-2', 0.6), T('worker-2', 0.86), 18],
+    ],
+    tap: [
+      [box('worker-tasks', 'first', 0), T('worker-2', 0) - 0.2],
+      [box('worker-task', 'photo', 0), T('worker-2', 0.3)],
+      [box('worker-task-photo', 'done', 0), T('worker-2', 0.78)],
+    ],
+    steps: [
+      ['Только свои задачи на сегодня', T('worker-1', 0.3)],
+      ['Фото результата', T('worker-2', 0.28)],
+      ['«Готово» — одним касанием', T('worker-2', 0.78)],
+      ['Вход по PIN или QR', T('worker-3', 0.05), 'без паролей и обучения'],
+    ],
+  };
+  sc.bonus = {
+    device: 'phone', side: ['phone', 'Телефон сотрудника'],
+    screens: [['worker-done', S.bonus.start - 1]],
+    reveal: [{ img: 'worker-tasks', box: box('worker-tasks', 'balance', 4), from: S.bonus.start - 1, to: T('bonus-1', 0.42), hold: true }],
+    coin: { from: [210, 330], to: box('worker-done', 'balance', 0), a: T('bonus-1', 0.12), b: T('bonus-1', 0.44) },
+    hl: [[box('worker-done', 'balance', 10), T('bonus-1', 0.5), S.bonus.end - 0.1, 16]],
+    steps: [
+      ['Сумма видна у задачи', T('bonus-1', 0.1)],
+      ['Баланс — в шапке', T('bonus-1', 0.48), '1400 ₽ → 1500 ₽'],
+      ['С проверкой — после «Принять»', T('bonus-1', 0.82)],
+    ],
+  };
+  sc.verify = {
+    device: 'laptop', side: ['admin', 'Кабинет руководителя'],
+    screens: [['admin-verify', S.verify.start - 1], ['admin-verify-done', T('verify-2', 1) + 0.45]],
+    zoom: [[S.verify.start, 1, 720, 450], [T('verify-1', 0.12), 1.25, 835, 430], [S.verify.end, 1.25, 835, 430]],
+    hl: [
+      [box('admin-verify', 'etalon', 6), T('verify-1', 0.4), T('verify-1', 1) + 0.15],
+      [box('admin-verify', 'fact', 6), T('verify-1', 0.58), T('verify-1', 1) + 0.15],
+      [box('admin-verify', 'accept', 4), T('verify-2', 0), T('verify-2', 0.5)],
+      [box('admin-verify', 'reject', 4), T('verify-2', 0.48), T('verify-2', 1)],
+    ],
+    tap: [[box('admin-verify', 'accept', 0), T('verify-2', 1) + 0.15]],
+    steps: [
+      ['Эталон и фото рядом', T('verify-1', 0.4)],
+      ['Принять — премия начислится', T('verify-2', 0.02)],
+      ['Вернуть с причиной', T('verify-2', 0.5)],
+    ],
+  };
+  sc.control = {
+    device: 'laptop', side: ['admin', 'Кабинет руководителя'],
+    screens: [['admin-tasks', S.control.start - 1]],
+    zoom: [[S.control.start, 1, 720, 450], [T('control-1', 0.08), 1.27, 852, 360], [T('control-1', 0.5), 1.27, 852, 360], [T('control-1', 0.66), 1.27, 852, 760], [S.control.end, 1.27, 852, 760]],
+    hl: [
+      [box('admin-tasks', ['date', 'done'], 18), T('control-1', 0.12), T('control-1', 0.56)],
+      [box('admin-tasks', ['first', 'last'], 16), T('control-1', 0.64), S.control.end],
+    ],
+    steps: [
+      ['Прогресс за день', T('control-1', 0.12)],
+      ['Кто отстаёт', T('control-1', 0.64)],
+      ['Что ждёт проверки', T('control-1', 0.9)],
+    ],
+  };
+  sc.reports = {
+    device: 'laptop', side: ['admin', 'Кабинет руководителя'],
+    screens: [['admin-reports', S.reports.start - 1]],
+    zoom: [[S.reports.start, 1, 720, 450], [T('reports-1', 0.08), 1.27, 852, 420], [S.reports.end, 1.27, 852, 470]],
+    hl: [
+      [box('admin-reports', 'first', 14), T('reports-1', 0.1), T('reports-1', 0.52)],
+      [box('admin-reports', 'thumb', 6), T('reports-1', 0.5), T('reports-1', 1) + 0.2],
+    ],
+    csv: { a: T('reports-2', 0) - 0.1, b: S.reports.end },
+    steps: [
+      ['По дням и людям', T('reports-1', 0.1)],
+      ['С фото и временем', T('reports-1', 0.5)],
+      ['Выгрузка в таблицу', T('reports-2', 0.05), 'CSV для Excel'],
+    ],
+  };
+  sc.notify = {
+    device: 'phone', side: ['phone', 'Телефон сотрудника'],
+    screens: [['worker-tasks', S.notify.start - 1]],
+    notes: [
+      { at: T('notify-1', 0.02), top: 64, app: 'TasksFlow', time: '08:30', title: 'Доброе утро, Анна!', body: 'Задач на сегодня: 3. Открыть смену, Выложить витрину и ещё 1' },
+      { at: T('notify-1', 0.42), top: 190, app: 'TasksFlow', time: '20:00', title: 'Перед уходом: не сделано задач — 1', body: 'Почистить кофемашину и капучинатор' },
+      { at: T('notify-1', 0.72), top: 316, app: 'Telegram', time: '20:00', tg: true, title: '⏰ Перед уходом проверьте задачи: 1', body: '☐ Почистить кофемашину и капучинатор' },
+    ],
+    steps: [
+      ['Утренняя сводка', T('notify-1', 0.04)],
+      ['Вечером — что осталось', T('notify-1', 0.42)],
+      ['Telegram и push', T('notify-1', 0.72)],
+    ],
+  };
+  return sc;
+}
+
+let SC; // сценарий по сценам
+const CH = ['task', 'repeat', 'worker', 'bonus', 'verify', 'control', 'reports', 'notify'];
+const imgs = { laptop: {}, phone: {} };
+const layers = { laptop: {}, phone: {} };
+
+function setup(data) {
+  D = data;
+  for (const l of D.lines) L[l.id] = l;
+  for (const s of D.scenes) S[s.id] = s;
+  SC = buildScript();
+  for (const dev of ['laptop', 'phone']) {
+    const canvas = $(`${dev}Canvas`);
+    const shots = new Set();
+    const vp = dev === 'laptop' ? { width: 1440, height: 900 } : { width: 390, height: 844 };
+    for (const id of CH) {
+      const s = SC[id];
+      if (s.device !== dev) continue;
+      for (const [name] of s.screens) shots.add(name);
+    }
+    canvas.style.width = vp.width + 'px';
+    canvas.style.height = vp.height + 'px';
+    for (const name of shots) {
+      const img = new Image();
+      img.className = 'shot';
+      img.src = D.shotsUrl + name + '.png';
+      img.style.width = vp.width + 'px';
+      img.style.height = vp.height + 'px';
+      canvas.appendChild(img);
+      imgs[dev][name] = img;
+    }
+    // Слои поверх снимков — создаются один раз, render только двигает их.
+    const mk = (cls, parent = canvas) => { const el = document.createElement('div'); el.className = cls; parent.appendChild(el); return el; };
+    layers[dev].reveal = [];
+    for (const id of CH) {
+      const s = SC[id];
+      if (s.device !== dev) continue;
+      for (const r of s.reveal || []) {
+        const el = mk('clip');
+        const img = new Image();
+        img.src = D.shotsUrl + r.img + '.png';
+        img.style.width = vp.width + 'px';
+        img.style.height = vp.height + 'px';
+        el.appendChild(img);
+        layers[dev].reveal.push({ el, img, r, scene: id });
+      }
+    }
+    layers[dev].dim = mk('dim');
+    layers[dev].hl = [mk('hl'), mk('hl')];
+    layers[dev].tap = mk('tap');
+    layers[dev].tap.innerHTML = '<i class="ring"></i><i class="dot"></i>';
+    layers[dev].vp = vp;
+  }
+  // Монетка премии и файл отчёта
+  layers.phone.coin = document.createElement('div');
+  layers.phone.coin.className = 'coin';
+  layers.phone.coin.textContent = '+100 ₽';
+  $('phoneCanvas').appendChild(layers.phone.coin);
+  layers.phone.notes = SC.notify.notes.map((n) => {
+    const el = document.createElement('div');
+    el.className = 'note';
+    el.innerHTML = `<div class="app">${n.tg
+      ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#229ed9"/><path d="M5.5 11.7 17 7.2c.5-.2 1 .1.8.9l-2 9.3c-.1.6-.6.8-1.1.5l-3-2.2-1.5 1.4c-.2.2-.4.3-.7.3l.2-3.1 5.6-5.1c.3-.2-.1-.4-.4-.2l-6.9 4.4-3-.9c-.6-.2-.6-.6.1-.8Z" fill="#fff"/></svg>'
+      : '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#5566f6"/><path d="m11.5 16.5 3 3 6-7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'}<span${n.tg ? ' class="tg"' : ''}>${n.app}</span><span class="time">${n.time}</span></div><b>${n.title}</b>${n.body}`;
+    $('phoneScreen').appendChild(el);
+    return el;
+  });
+  const csv = document.createElement('div');
+  csv.className = 'card csv';
+  csv.innerHTML = '<span class="file">CSV</span><span>Отчёт за неделю<small>tasksflow-otchet.csv · Excel</small></span>';
+  $('stage').appendChild(csv);
+  layers.csv = csv;
+  // Субтитры: слова отдельными span — подсвечиваются по мере речи.
+  for (const l of D.lines) {
+    const words = l.text.split(' ');
+    const total = l.text.length;
+    let acc = 0;
+    l.words = words.map((w) => { const at = acc / total; acc += w.length + 1; return { w, at }; });
+  }
+  if (D.contactEmail) $('outroMail').textContent = D.contactEmail;
+  return Promise.all([...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null)))).then(() => document.fonts.ready).then(() => true);
+}
+
+// ---------- Кадр ----------
+function sceneAt(t) {
+  return D.scenes.find((s) => t >= s.start && t < s.end) || D.scenes[D.scenes.length - 1];
+}
+
+function screenTransform(dev, t, s) {
+  const vp = layers[dev].vp;
+  const SW = dev === 'laptop' ? 1104 : 400;
+  const base = SW / vp.width;
+  const SH = vp.height * base;
+  let z = 1, fx = vp.width / 2, fy = vp.height / 2;
+  const keys = s && s.zoom;
+  if (keys && keys.length) {
+    if (t <= keys[0][0]) [, z, fx, fy] = keys[0];
+    else if (t >= keys[keys.length - 1][0]) [, z, fx, fy] = keys[keys.length - 1];
+    else {
+      for (let i = 0; i < keys.length - 1; i++) {
+        const [a, za, xa, ya] = keys[i];
+        const [b, zb, xb, yb] = keys[i + 1];
+        if (t >= a && t <= b) {
+          const k = easeInOut(seg(t, a, b));
+          z = lerp(za, zb, k); fx = lerp(xa, xb, k); fy = lerp(ya, yb, k);
+          break;
+        }
+      }
+    }
+  }
+  const sc = base * z;
+  const tx = clamp(SW / 2 - fx * sc, SW - vp.width * sc, 0);
+  const ty = clamp(SH / 2 - fy * sc, SH - vp.height * sc, 0);
+  return `translate(${tx}px, ${ty}px) scale(${sc})`;
+}
+
+function renderDevice(dev, t) {
+  // Сцена этого устройства: текущая, а между сценами — ближайшая своя.
+  const cur = sceneAt(t);
+  const own = CH.filter((id) => SC[id].device === dev);
+  let sid = own.find((id) => t >= S[id].start - 0.6 && t < S[id].end + 0.6);
+  if (!sid) sid = own.find((id) => S[id].start > t) || own[own.length - 1];
+  const s = SC[sid];
+  const L2 = layers[dev];
+  // Появление и уход устройства
+  const el = $(dev);
+  const runs = [];
+  for (const id of own) {
+    const prev = CH[CH.indexOf(id) - 1];
+    const next = CH[CH.indexOf(id) + 1];
+    const enter = !prev || SC[prev].device !== dev;
+    const leave = !next || SC[next].device !== dev;
+    runs.push({ a: S[id].start, b: S[id].end, enter, leave });
+  }
+  let vis = 0, dy = 0;
+  for (const r of runs) {
+    if (t < r.a - 0.01 || t > r.b + 0.01) continue;
+    const kin = r.enter ? easeOut(seg(t, r.a, r.a + 0.7)) : 1;
+    const kout = r.leave ? 1 - easeIn(seg(t, r.b - 0.45, r.b)) : 1;
+    vis = Math.min(kin, kout);
+    dy = (1 - kin) * 90 + (1 - kout) * -40;
+  }
+  el.style.opacity = vis;
+  el.style.transform = `translateY(${dy}px) scale(${0.96 + 0.04 * vis})`;
+  el.style.visibility = vis > 0.001 ? 'visible' : 'hidden';
+  if (vis <= 0.001) return;
+
+  // Снимки: последний начавшийся — сверху, вход за 0.35 c.
+  const order = [];
+  for (const id of own) for (const [name, at] of SC[id].screens) order.push([name, at, id]);
+  // Начавшийся позже — выше; под ним остаётся предыдущий, поэтому смена — наплыв.
+  const started = order.filter(([, at, id]) => id === sid && t >= at).sort((a, b) => a[1] - b[1]);
+  for (const img of Object.values(imgs[dev])) { img.style.opacity = 0; img.style.zIndex = 0; }
+  started.forEach(([name, at], i) => {
+    const img = imgs[dev][name];
+    img.style.opacity = i === 0 ? 1 : easeOut(seg(t, at, at + 0.35));
+    img.style.zIndex = i + 1;
+  });
+  $(`${dev}Canvas`).style.transform = screenTransform(dev, t, s);
+
+  // Вставки других снимков
+  for (const r of L2.reveal) {
+    const { el: clip, img, r: rv, scene } = r;
+    if (scene !== sid) { clip.style.display = 'none'; continue; }
+    clip.style.display = 'block';
+    clip.style.zIndex = 50;
+    clip.style.left = rv.box.x + 'px';
+    clip.style.top = rv.box.y + 'px';
+    clip.style.height = rv.box.h + 'px';
+    img.style.left = -rv.box.x + 'px';
+    img.style.top = -rv.box.y + 'px';
+    if (rv.hold) {
+      // Старое значение поверх нового до момента to.
+      clip.style.width = rv.box.w + 'px';
+      clip.style.opacity = 1 - easeOut(seg(t, rv.to, rv.to + 0.25));
+    } else if (rv.wipe) {
+      clip.style.width = rv.box.w * seg(t, rv.from, rv.to) + 'px';
+      clip.style.opacity = 1;
+    } else {
+      clip.style.width = rv.box.w + 'px';
+      clip.style.opacity = easeOut(seg(t, rv.from, rv.to));
+    }
+  }
+
+  // Подсветка (до двух одновременно)
+  const hls = (s.hl || []).filter(([, a, b]) => t > a - 0.05 && t < b + 0.05);
+  L2.hl.forEach((el2, i) => {
+    const h = hls[i];
+    if (!h) { el2.style.opacity = 0; return; }
+    const [b, a, e, radius] = h;
+    const k = win(t, a, e, 0.22);
+    el2.style.opacity = k;
+    el2.style.left = b.x + 'px';
+    el2.style.top = b.y + 'px';
+    el2.style.width = b.w + 'px';
+    el2.style.height = b.h + 'px';
+    el2.style.borderRadius = (radius || 14) + 'px';
+    el2.style.transform = `scale(${1.04 - 0.04 * easeOut(seg(t, a, a + 0.3))})`;
+    el2.style.zIndex = 60;
+  });
+
+  // Касание
+  const tap = (s.tap || []).find(([, at]) => t > at - 0.25 && t < at + 0.55);
+  if (tap) {
+    const [b, at] = tap;
+    const k = seg(t, at - 0.25, at + 0.55);
+    L2.tap.style.display = 'block';
+    L2.tap.style.zIndex = 70;
+    L2.tap.style.left = b.cx + 'px';
+    L2.tap.style.top = b.cy + 'px';
+    const dot = L2.tap.querySelector('.dot');
+    const ring = L2.tap.querySelector('.ring');
+    const press = seg(t, at - 0.25, at);
+    dot.style.opacity = Math.min(easeOut(press * 2), 1 - seg(t, at + 0.25, at + 0.55));
+    dot.style.transform = `scale(${1.25 - 0.35 * easeOut(press)})`;
+    const grow = seg(t, at, at + 0.55);
+    ring.style.opacity = grow > 0 ? 1 - grow : 0;
+    ring.style.transform = `scale(${1 + 2.2 * easeOut(grow)})`;
+  } else {
+    L2.tap.style.display = 'none';
+  }
+
+  // Затемнение под уведомлениями
+  L2.dim.style.zIndex = 40;
+  L2.dim.style.opacity = sid === 'notify' ? 0.9 * easeOut(seg(t, S.notify.start, S.notify.start + 0.6)) : 0;
+
+  if (dev === 'phone') {
+    const c = SC.bonus.coin;
+    const k = seg(t, c.a, c.b);
+    const coin = L2.coin;
+    if (sid === 'bonus' && t > c.a && t < c.b + 0.25) {
+      const e = easeInOut(k);
+      const x = lerp(c.from[0], c.to.cx, e) - 44;
+      const y = lerp(c.from[1], c.to.cy, e) - 20 - Math.sin(Math.PI * e) * 120;
+      coin.style.display = 'inline-flex';
+      coin.style.zIndex = 80;
+      coin.style.left = x + 'px';
+      coin.style.top = y + 'px';
+      coin.style.opacity = Math.min(easeOut(seg(t, c.a, c.a + 0.2)), 1 - seg(t, c.b, c.b + 0.25));
+      coin.style.transform = `scale(${lerp(1.3, 0.6, e)})`;
+    } else {
+      coin.style.display = 'none';
+    }
+    SC.notify.notes.forEach((n, i) => {
+      const el2 = L2.notes[i];
+      const k2 = sid === 'notify' ? easeOut(seg(t, n.at, n.at + 0.5)) : 0;
+      el2.style.zIndex = 90;
+      el2.style.top = n.top + 'px';
+      el2.style.left = '17px';
+      el2.style.width = '366px';
+      el2.style.opacity = k2 * vis;
+      el2.style.transform = `translateY(${(1 - k2) * -40}px)`;
+      el2.style.transformOrigin = 'top left';
+    });
+  }
+}
+
+function renderSide(t, cur) {
+  const side = $('side');
+  if (!CH.includes(cur.id)) { side.style.opacity = 0; return; }
+  const s = SC[cur.id];
+  const a = cur.start, b = cur.end;
+  side.style.opacity = win(t, a + 0.1, b, 0.4);
+  side.style.left = (s.device === 'phone' ? 982 : 1290) + 'px';
+  side.style.transform = `translateX(${(1 - easeOut(seg(t, a + 0.1, a + 0.6))) * 40}px)`;
+  if (side.dataset.scene !== cur.id) {
+    side.dataset.scene = cur.id;
+    $('sideIco').innerHTML = ICONS[s.side[0]];
+    $('sideTitle').textContent = s.side[1];
+    $('steps').innerHTML = s.steps.map(([label, , sub], i) => `<li class="step"><span class="b"><span class="num">${i + 1}</span><span class="ok">${ICONS.check}</span></span><span class="tx">${label}${sub ? `<span class="sub">${sub}</span>` : ''}</span></li>`).join('');
+  }
+  const items = [...$('steps').children];
+  s.steps.forEach(([, at], i) => {
+    const li = items[i];
+    const show = easeOut(seg(t, a + 0.25 + i * 0.08, a + 0.65 + i * 0.08));
+    const on = seg(t, at - 0.1, at + 0.25);
+    li.style.opacity = (0.45 + 0.55 * easeOut(on)) * show;
+    li.style.transform = `translateX(${(1 - show) * 24}px)`;
+    const ok = li.querySelector('.ok');
+    ok.style.opacity = easeOut(on);
+    ok.style.transform = `scale(${0.6 + 0.4 * easeOut(on)})`;
+    const sub = li.querySelector('.sub');
+    if (sub) sub.style.opacity = easeOut(seg(t, at + 0.1, at + 0.5));
+  });
+}
+
+function renderCaption(t) {
+  const cap = $('cap');
+  const line = D.lines.find((l) => t >= l.start - 0.1 && t < l.end + 0.25);
+  if (!line) { cap.style.opacity = 0; return; }
+  if (cap.dataset.id !== line.id) {
+    cap.dataset.id = line.id;
+    cap.innerHTML = line.words.map((w) => `<span class="w">${w.w}</span>`).join(' ');
+  }
+  cap.style.opacity = win(t, line.start - 0.1, line.end + 0.25, 0.15);
+  const k = seg(t, line.start, line.end);
+  [...cap.children].forEach((sp, i) => sp.classList.toggle('on', line.words[i].at <= k + 0.02));
+}
+
+function renderIntro(t) {
+  const s = S.intro;
+  const out = 1 - easeIn(seg(t, s.end - 0.5, s.end));
+  const inB = easeOut(seg(t, 0.15, 0.95));
+  $('intro').style.opacity = Math.min(inB, out);
+  $('intro').style.visibility = t < s.end ? 'visible' : 'hidden';
+  $('introBrand').style.transform = `translateY(${(1 - inB) * 30}px) scale(${0.92 + 0.08 * inB})`;
+  $('introCheck').style.strokeDashoffset = 16 * (1 - easeOut(seg(t, 0.6, 1.1)));
+  const k1 = easeOut(seg(t, T('intro-1', 0.1), T('intro-1', 0.1) + 0.6));
+  $('introTitle').style.opacity = k1;
+  $('introTitle').style.transform = `translateY(${(1 - k1) * 24}px)`;
+  const k2 = easeOut(seg(t, T('intro-2', 0), T('intro-2', 0) + 0.6));
+  $('introLead').style.opacity = k2;
+  $('introLead').style.transform = `translateY(${(1 - k2) * 18}px)`;
+  // Логотип в углу — после заставки
+  const kb = easeOut(seg(t, s.end - 0.2, s.end + 0.5)) * (1 - easeIn(seg(t, S.outro.start, S.outro.start + 0.4)));
+  $('brand').style.opacity = kb;
+}
+
+function renderOutro(t) {
+  const s = S.outro;
+  const k = easeOut(seg(t, s.start + 0.2, s.start + 1.0));
+  $('outro').style.opacity = k;
+  $('outro').style.visibility = t >= s.start ? 'visible' : 'hidden';
+  $('outroBrand').style.transform = `translateY(${(1 - k) * 30}px)`;
+  const k1 = easeOut(seg(t, s.start + 0.5, s.start + 1.1));
+  $('outroTitle').style.opacity = k1;
+  $('outroTitle').style.transform = `translateY(${(1 - k1) * 20}px)`;
+  const k2 = easeOut(seg(t, T('outro-1', 0.45), T('outro-1', 0.45) + 0.6));
+  $('outroPills').style.opacity = k2;
+  $('outroPills').style.transform = `translateY(${(1 - k2) * 20}px)`;
+  const k3 = easeOut(seg(t, T('outro-2', 0), T('outro-2', 0) + 0.6));
+  $('outroContact').style.opacity = k3;
+  $('outroContact').style.transform = `translateY(${(1 - k3) * 20}px) scale(${0.97 + 0.03 * k3})`;
+  // Финальное затухание в фон
+  $('stage').style.filter = `brightness(${1 - 0.0 * seg(t, D.duration - 0.6, D.duration)})`;
+}
+
+function renderChip(t, cur) {
+  const chip = $('chip');
+  const idx = CH.indexOf(cur.id);
+  if (idx < 0) { chip.style.opacity = 0; return; }
+  if (chip.dataset.scene !== cur.id) {
+    chip.dataset.scene = cur.id;
+    $('chipN').textContent = String(idx + 1);
+    $('chipT').textContent = S[cur.id].title;
+  }
+  chip.style.opacity = win(t, cur.start, cur.end, 0.3);
+  chip.style.transform = `translateY(${(1 - easeOut(seg(t, cur.start, cur.start + 0.4))) * -12}px)`;
+  $('site').style.opacity = 1;
+}
+
+function renderBg(t) {
+  $('orbA').style.transform = `translate(${-120 + Math.sin(t / 7) * 120}px, ${-160 + Math.cos(t / 9) * 80}px)`;
+  $('orbB').style.transform = `translate(${1380 + Math.cos(t / 8) * 120}px, ${560 + Math.sin(t / 6) * 90}px)`;
+}
+
+function render(t) {
+  const cur = sceneAt(t);
+  renderBg(t);
+  renderIntro(t);
+  renderOutro(t);
+  renderChip(t, cur);
+  renderDevice('laptop', t);
+  renderDevice('phone', t);
+  renderSide(t, cur);
+  renderCaption(t);
+  const c = SC.reports.csv;
+  const k = cur.id === 'reports' ? win(t, c.a, c.b, 0.35) : 0;
+  layers.csv.style.opacity = k;
+  layers.csv.style.left = '880px';
+  layers.csv.style.top = (700 + (1 - k) * 30) + 'px';
+  $('site').style.opacity = cur.id === 'intro' || cur.id === 'outro' ? 0 : 1;
+  // Выноска премии: появляется, когда монетка долетела, и досчитывает до 1500.
+  const ca = T('bonus-1', 0.44);
+  const kc = cur.id === 'bonus' ? win(t, ca - 0.1, S.bonus.end - 0.2, 0.35) : 0;
+  $('callout').style.opacity = kc;
+  $('callout').style.transform = `translateX(${(1 - easeOut(seg(t, ca - 0.1, ca + 0.3))) * -30}px)`;
+  $('calloutNum').textContent = `${Math.round(1400 + 100 * easeOut(seg(t, ca, ca + 0.7)))} ₽`;
+  return true;
+}
+window.setup = setup;
+window.render = render;
+</script>
+</body>
+</html>

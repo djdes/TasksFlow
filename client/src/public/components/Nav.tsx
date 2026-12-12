@@ -52,6 +52,7 @@ export function Nav({ onLanding = false }: { onLanding?: boolean }) {
   }, []);
 
   const links = [
+    { href: onLanding ? "#overview" : "/#overview", label: "Обзор" },
     { href: onLanding ? "#features" : "/#features", label: "Возможности" },
     { href: onLanding ? "#how" : "/#how", label: "Как работает" },
     { href: "/blog", label: "Блог" },
