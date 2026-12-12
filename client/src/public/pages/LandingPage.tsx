@@ -12,6 +12,8 @@ import { IndustryMarquee } from "../landing/IndustryMarquee";
 import { StepsShowcase } from "../landing/StepsShowcase";
 import { FeatureBento } from "../landing/FeatureBento";
 import { CompareSlider } from "../landing/CompareSlider";
+import { Overview } from "../landing/Overview";
+import { OVERVIEW_WHAT } from "../landing/overview-content";
 import type { LandingData } from "../types";
 import { PLAN_FEATURES, PLANS, type PlanId } from "@shared/plans";
 import { LANDING_FAQ as FAQ } from "../landing-faq";
@@ -158,6 +160,12 @@ export function LandingPage({ data }: { data: LandingData | null }) {
         <div data-reveal className="max-w-6xl mx-auto px-4 pb-12">
           <IndustryMarquee />
         </div>
+      </section>
+
+      {/* ===== Обзор: что это, зачем, для кого — видео, листовка, экраны ролей ===== */}
+      <section id="overview" className="max-w-6xl mx-auto px-4 py-20 sm:py-24">
+        <SectionHead eyebrow="Обзор" title={<>Что такое <span className="text-primary">TasksFlow</span></>} lead={OVERVIEW_WHAT} />
+        <Overview />
       </section>
 
       {/* ===== Как это работает ===== */}

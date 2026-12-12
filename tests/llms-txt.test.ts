@@ -12,6 +12,9 @@ import { LANDING_FAQ } from "../client/src/public/landing-faq";
 import { DEFAULT_DESCRIPTION } from "../client/src/public/seo";
 import { LEGAL_DOCS } from "../client/src/public/legal";
 import { PLAN_IDS, PLANS } from "../shared/plans";
+import { OVERVIEW_WHAT } from "../client/src/public/landing/overview-content";
+import { PROMO_VIDEO } from "../client/src/public/promo-video.generated";
+import { PROMO_LEAFLET } from "../client/src/public/promo-leaflet.generated";
 
 const ORIGIN = "https://tasksflow.ru";
 
@@ -33,6 +36,12 @@ describe("buildLlmsTxt", () => {
     for (const d of LEGAL_DOCS) expect(txt).toContain(`(${ORIGIN}${d.path})`);
     expect(posts.length).toBeGreaterThan(0);
     for (const p of posts) expect(txt).toContain(`(${ORIGIN}/blog/${p.slug})`);
+  });
+
+  it("обзор: текст блока с лендинга, видео и листовка", () => {
+    expect(txt).toContain(`## Обзор\n\n${OVERVIEW_WHAT}\n`);
+    expect(txt).toContain(`(${ORIGIN}${PROMO_VIDEO.src})`);
+    expect(txt).toContain(`(${ORIGIN}${PROMO_LEAFLET.pdf})`);
   });
 
   it("ссылки только на свой сайт, без HTML и цен", () => {

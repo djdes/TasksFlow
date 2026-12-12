@@ -67,6 +67,7 @@ export function startAnalytics(ids: AnalyticsIds, win: Window = window): void {
   const w = win as Window & Record<string, any>;
   if (w.__tfAnalyticsStarted) return;
   w.__tfAnalyticsStarted = true;
+  w.__tfAnalyticsIds = ids;
   const doc = win.document;
 
   if (ids.ym) {
@@ -94,6 +95,23 @@ export function startAnalytics(ids: AnalyticsIds, win: Window = window): void {
     };
     w.gtag("js", new Date());
     w.gtag("config", ids.ga);
+  }
+}
+
+/**
+ * Цель Метрики (reachGoal) и событие GA. Только если счётчики уже подключены,
+ * то есть посетитель дал согласие; иначе ничего не делает. В Метрике цель
+ * заводится как «JavaScript-событие» с тем же идентификатором.
+ */
+export function trackGoal(goal: string, win: Window | undefined = typeof window === "undefined" ? undefined : window): void {
+  const w = win as (Window & Record<string, any>) | undefined;
+  if (!w?.__tfAnalyticsStarted) return;
+  const ids = w.__tfAnalyticsIds as AnalyticsIds | undefined;
+  try {
+    if (ids?.ym && typeof w.ym === "function") w.ym(/^\d+$/.test(ids.ym) ? Number(ids.ym) : ids.ym, "reachGoal", goal);
+    if (ids?.ga && typeof w.gtag === "function") w.gtag("event", goal);
+  } catch {
+    /* счётчик сломан или заблокирован — на странице это не отражается */
   }
 }
 
