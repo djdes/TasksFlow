@@ -1333,6 +1333,42 @@ html[data-motion="reduced"] .post-featured:hover .post-cover > div { transform: 
   .ov-poster-time { font-size: 12px; }
 }
 
+/* Экран после видео: что делать дальше. Поверх последнего кадра, плеер всегда тёмный. */
+.ov-end {
+  position: absolute; inset: 0; z-index: 2;
+  display: grid; place-content: center; justify-items: center; gap: 6px;
+  padding: 16px; text-align: center; color: #fff;
+  background: rgb(10 12 34 / 0.78);
+  backdrop-filter: blur(6px);
+  animation: ov-end-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ov-end-title { font-family: var(--tf-display); font-size: clamp(1.15rem, 0.9rem + 1.4vw, 1.75rem); font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
+.ov-end-text { font-size: 15px; color: rgb(255 255 255 / 0.78); }
+.ov-end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.ov-end-primary, .ov-end-secondary, .ov-end-replay {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 42px; padding: 0 18px; border-radius: 999px;
+  font-size: 15px; font-weight: 700;
+  transition-property: background-color, color, scale; transition-duration: 0.2s;
+}
+.ov-end-primary { background: hsl(var(--primary)); color: #fff; box-shadow: 0 10px 24px -10px hsl(var(--primary) / 0.9); }
+.ov-end-primary:hover { scale: 1.03; }
+.ov-end-secondary { background: #fff; color: hsl(232 45% 14%); }
+.ov-end-secondary:hover { background: rgb(255 255 255 / 0.88); }
+.ov-end-replay { color: rgb(255 255 255 / 0.85); }
+.ov-end-replay:hover { color: #fff; background: rgb(255 255 255 / 0.12); }
+.ov-end :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@keyframes ov-end-in { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 480px) {
+  .ov-end { gap: 2px; padding: 10px; }
+  .ov-end-text { display: none; }
+  .ov-end-actions { gap: 6px; margin-top: 8px; }
+  .ov-end-primary, .ov-end-secondary, .ov-end-replay { min-height: 36px; padding: 0 12px; font-size: 13.5px; }
+  .ov-end-secondary { display: none; }
+}
+html[data-motion="reduced"] .ov-end { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ov-end { animation: none; } }
+
 /* Главы: сетка 5×2 под видео, на телефоне — лента с прокруткой. */
 .ov-chapters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
 @media (max-width: 640px) {

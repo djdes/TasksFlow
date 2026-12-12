@@ -1,15 +1,19 @@
 // Видео-обзор TasksFlow: сцена script/promo/video.html рендерится покадрово
 // в Chromium, ffmpeg склеивает кадры с озвучкой. Порядок:
 //
-//   npm run build && node script/promo/capture.mjs     снимки интерфейса
-//   python script/promo/voice.py --model <папка>       озвучка (см. voice.py)
-//   node script/promo/video.mjs                        ролик, постер, субтитры
+//   npm run build && npm run promo:shots     снимки интерфейса
+//   npm run promo:voice                      озвучка (voice.sh ставит Vosk TTS)
+//   npm run promo:video                      ролик, постер, субтитры
+//
+// Всё сразу, с листовкой, — npm run promo.
 //
 // Флаги: --stills 3,12.5 — только кадры в output/promo/stills (быстрая
 // проверка); --poster — только постер и модуль, ролик не трогать;
 // --fps 30 — частота кадров.
 //
-// Пишет client/public/promo/tasksflow-overview.{mp4,jpg,vtt} и
+// Пишет client/public/promo/: tasksflow-overview.mp4 (1080p, для ПК),
+// tasksflow-overview-720.mp4 (для телефонов и медленной сети — плеер выбирает
+// при клике), постер .jpg (JSON-LD) и .webp (страница), субтитры .vtt; и
 // client/src/public/promo-video.generated.ts — главы и адреса для лендинга.
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -76,23 +80,30 @@ async function timeline() {
  * субтитров и постера — статика отдаётся с max-age на год), главы, дата.
  */
 async function writeModule(tl) {
-  const file = (ext) => path.join(PUBLIC, `${NAME}.${ext}`);
-  const [buf, vtt, jpg] = await Promise.all([fs.readFile(file('mp4')), fs.readFile(file('vtt')), fs.readFile(file('jpg'))]);
-  const v = createHash('sha256').update(buf).update(vtt).update(jpg).digest('hex').slice(0, 10);
+  const file = (suffix) => path.join(PUBLIC, `${NAME}${suffix}`);
+  const bufs = await Promise.all(['.mp4', '-720.mp4', '.vtt', '.jpg', '.webp'].map((x) => fs.readFile(file(x))));
+  const hash = createHash('sha256');
+  for (const b of bufs) hash.update(b);
+  const v = hash.digest('hex').slice(0, 10);
+  const [buf, small] = bufs;
+  const mb = (b) => Math.round((b.length / 1048576) * 10) / 10;
   const chapters = tl.scenes.map((s) => `    { title: ${JSON.stringify(s.title)}, start: ${Math.round(s.start * 10) / 10} },`);
-  const published = new Date((await fs.stat(file('mp4'))).mtime).toLocaleDateString('sv-SE', { timeZone: 'Europe/Moscow' });
+  const published = new Date((await fs.stat(file('.mp4'))).mtime).toLocaleDateString('sv-SE', { timeZone: 'Europe/Moscow' });
   const ts = `// Сгенерировано script/promo/video.mjs — руками не править.
 // Видео-обзор для лендинга: файлы в client/public/promo, ?v= сбрасывает кэш
 // (статика отдаётся с max-age на год).
 export const PROMO_VIDEO = {
   src: "/promo/${NAME}.mp4?v=${v}",
+  srcSmall: "/promo/${NAME}-720.mp4?v=${v}",
   poster: "/promo/${NAME}.jpg?v=${v}",
+  posterWebp: "/promo/${NAME}.webp?v=${v}",
   captions: "/promo/${NAME}.vtt?v=${v}",
   width: 1920,
   height: 1080,
   duration: ${Math.round(tl.duration * 10) / 10},
   published: "${published}",
-  sizeMb: ${Math.round((buf.length / 1048576) * 10) / 10},
+  sizeMb: ${mb(buf)},
+  sizeMbSmall: ${mb(small)},
   chapters: [
 ${chapters.join('\n')}
   ],
@@ -122,11 +133,29 @@ async function main() {
     return page.screenshot(opts);
   };
   // Постер — заставка с заголовком, без субтитра: на лендинге поверх него
-  // своя подпись «Смотреть видео со звуком».
+  // своя подпись «Смотреть видео со звуком». JPG 1920 — для JSON-LD и
+  // поисковиков, WebP 1280 (в ~3 раза легче) — для страницы.
   const poster = async () => {
     const intro = tl.scenes.find((s) => s.id === 'intro');
     await page.evaluate(() => { document.getElementById('cap').style.visibility = 'hidden'; });
-    await fs.writeFile(path.join(PUBLIC, `${NAME}.jpg`), await frame(intro.end - 0.8, { type: 'jpeg', quality: 82 }));
+    const png = await frame(intro.end - 0.8, { type: 'png' });
+    const [jpg, webp] = await page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const encode = (w, type, q) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = Math.round((img.naturalHeight * w) / img.naturalWidth);
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL(type, q).split(',')[1];
+      };
+      return [encode(1920, 'image/jpeg', 0.82), encode(1280, 'image/webp', 0.8)];
+    }, png.toString('base64'));
+    await fs.writeFile(path.join(PUBLIC, `${NAME}.jpg`), Buffer.from(jpg, 'base64'));
+    await fs.writeFile(path.join(PUBLIC, `${NAME}.webp`), Buffer.from(webp, 'base64'));
   };
 
   if (POSTER_ONLY) {
@@ -151,20 +180,26 @@ async function main() {
 
   await fs.mkdir(PUBLIC, { recursive: true });
   const mp4 = path.join(PUBLIC, `${NAME}.mp4`);
+  const mp4Small = path.join(PUBLIC, `${NAME}-720.mp4`);
   // Звук: каждая фраза со своей задержкой, потом общий трек до конца ролика.
   const voiceInputs = tl.lines.flatMap((l) => ['-i', path.join(VOICE, `${l.id}.wav`)]);
   const delays = tl.lines.map((l, i) => `[${i + 1}:a]aresample=48000,adelay=${Math.round(l.start * 1000)}:all=1[a${i}]`);
   const mix = `${tl.lines.map((_, i) => `[a${i}]`).join('')}amix=inputs=${tl.lines.length}:normalize=0,apad,atrim=0:${tl.duration}[aout]`;
+  // Один проход кадров — два файла. Интерфейс почти неподвижен, поэтому
+  // tune=animation и CRF 26/25: на глаз как CRF 23, а весит ~на 40% меньше.
+  const split = '[0:v]split=2[vbig][vsrc];[vsrc]scale=1280:720:flags=lanczos[vsmall];[aout]asplit=2[abig][asmall]';
+  const h264 = (crf, kbps) => [
+    '-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-r', String(FPS),
+    '-c:a', 'aac', '-b:a', `${kbps}k`, '-ac', '1', '-ar', '48000',
+    '-movflags', '+faststart',
+  ];
   const ff = spawn('ffmpeg', [
     '-y', '-v', 'error',
     '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
     ...voiceInputs,
-    '-filter_complex', [...delays, mix].join(';'),
-    '-map', '0:v', '-map', '[aout]',
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-pix_fmt', 'yuv420p', '-r', String(FPS),
-    '-c:a', 'aac', '-b:a', '128k', '-ar', '48000',
-    '-movflags', '+faststart',
-    mp4,
+    '-filter_complex', [...delays, mix, split].join(';'),
+    '-map', '[vbig]', '-map', '[abig]', ...h264(26, 96), mp4,
+    '-map', '[vsmall]', '-map', '[asmall]', ...h264(25, 64), mp4Small,
   ], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = once(ff, 'close');
   const total = Math.ceil(tl.duration * FPS);
@@ -187,7 +222,8 @@ async function main() {
   const vtt = ['WEBVTT', '', ...tl.lines.flatMap((l, i) => [String(i + 1), `${fmt(l.start)} --> ${fmt(l.end + 0.2)}`, l.text, ''])].join('\n');
   await fs.writeFile(path.join(PUBLIC, `${NAME}.vtt`), vtt);
   const buf = await writeModule(tl);
-  console.log(`${path.relative(root, mp4)}: ${(buf.length / 1048576).toFixed(1)} МБ, ${tl.duration.toFixed(1)} c, ${((Date.now() - started) / 60000).toFixed(1)} мин`);
+  const small = (await fs.stat(mp4Small)).size;
+  console.log(`${path.relative(root, mp4)}: ${(buf.length / 1048576).toFixed(1)} МБ, 720p: ${(small / 1048576).toFixed(1)} МБ, ${tl.duration.toFixed(1)} c, ${((Date.now() - started) / 60000).toFixed(1)} мин`);
 }
 
 await main();

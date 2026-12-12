@@ -4,6 +4,7 @@
 // начинается), поэтому на экранах всегда есть и сделанное, и несделанное.
 //
 //   npm run build && node script/promo/capture.mjs
+//   node script/promo/capture.mjs --webp   только webp из готовых снимков
 //
 // Пишет:
 //   output/promo/shots/*.png — 2x, для видео и листовки (в git не идут);
@@ -12,7 +13,7 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { LANDING_SHOTS, launchChromium, root, startPreview, writeShotsModule } from './preview.mjs';
+import { LANDING_SHOTS, launchChromium, root, shotFile, startPreview, writeShotsModule } from './preview.mjs';
 
 const SHOTS = path.join(root, 'output/promo/shots');
 const PUBLIC = path.join(root, 'client/public/promo');
@@ -39,7 +40,51 @@ function showcaseSvg(variant) {
 </svg>`;
 }
 
+/**
+ * Лендинг: webp из PNG-снимков (2x) — большой для ПК и малый для телефонов
+ * (ширины — LANDING_SHOTS), затем модуль с адресами. Отдельно, без съёмки:
+ * node script/promo/capture.mjs --webp.
+ */
+async function landingWebp(browser) {
+  const conv = await browser.newPage();
+  const toWebp = async (name, width, big) => {
+    const png = await fs.readFile(path.join(SHOTS, `${name}.png`));
+    const data = await conv.evaluate(async ([b64, w]) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const h = Math.round((img.naturalHeight * w) / img.naturalWidth);
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, w, h);
+      return canvas.toDataURL('image/webp', 0.86).split(',')[1];
+    }, [png.toString('base64'), width]);
+    const file = path.join(PUBLIC, shotFile(name, width, big));
+    await fs.writeFile(file, Buffer.from(data, 'base64'));
+    console.log('  ', path.relative(root, file), `${Math.round(Buffer.byteLength(data, 'base64') / 1024)} КБ`);
+  };
+  for (const [name, widths] of Object.entries(LANDING_SHOTS)) {
+    for (const theme of ['', '-dark']) {
+      for (const w of widths) await toWebp(`${name}${theme}`, w, widths[0]);
+    }
+  }
+  await conv.close();
+  writeShotsModule();
+}
+
 async function main() {
+  if (process.argv.includes('--webp')) {
+    const browser = await launchChromium(chromium);
+    try {
+      await landingWebp(browser);
+    } finally {
+      await browser.close();
+    }
+    return;
+  }
   await fs.mkdir(SHOTS, { recursive: true });
   await fs.mkdir(PUBLIC, { recursive: true });
   const preview = await startPreview();
@@ -215,33 +260,7 @@ async function main() {
     }
     await fs.writeFile(path.join(SHOTS, 'boxes.json'), JSON.stringify(boxes, null, 2));
 
-    // ---------- Лендинг: webp ----------
-    // ПК — 1440 по ширине (на странице картинка не шире ~760px), телефон — 2x.
-    const conv = await browser.newPage();
-    const toWebp = async (name, width) => {
-      const png = await fs.readFile(path.join(SHOTS, `${name}.png`));
-      const data = await conv.evaluate(async ([b64, w]) => {
-        const img = new Image();
-        img.src = `data:image/png;base64,${b64}`;
-        await img.decode();
-        const h = Math.round((img.naturalHeight * w) / img.naturalWidth);
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 0, 0, w, h);
-        return canvas.toDataURL('image/webp', 0.86).split(',')[1];
-      }, [png.toString('base64'), width]);
-      const file = path.join(PUBLIC, `${name}.webp`);
-      await fs.writeFile(file, Buffer.from(data, 'base64'));
-      console.log('  ', path.relative(root, file), `${Math.round(Buffer.byteLength(data, 'base64') / 1024)} КБ`);
-    };
-    for (const name of LANDING_SHOTS) {
-      for (const theme of ['', '-dark']) await toWebp(`${name}${theme}`, name.startsWith('admin') ? 1440 : 780);
-    }
-    await conv.close();
-    writeShotsModule();
+    await landingWebp(browser);
   } finally {
     await browser.close();
     preview.stop();

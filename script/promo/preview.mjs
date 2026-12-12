@@ -41,21 +41,42 @@ export async function launchChromium(chromium) {
   });
 }
 
-/** Снимки интерфейса для лендинга (client/public/promo, светлая и тёмная тема). */
-export const LANDING_SHOTS = ['admin-tasks', 'admin-verify', 'worker-tasks', 'worker-task'];
+/**
+ * Снимки интерфейса для лендинга (client/public/promo, светлая и тёмная
+ * тема) и их ширины в px: большая — для ПК, малая — для телефонов (srcset).
+ */
+export const LANDING_SHOTS = {
+  'admin-tasks': [1440, 960],
+  'admin-verify': [1440, 960],
+  'worker-tasks': [780, 480],
+  'worker-task': [780, 480],
+};
+
+/** Файл варианта: большая ширина — name.webp, малая — name-<ширина>.webp. */
+export const shotFile = (name, width, big) => (width === big ? `${name}.webp` : `${name}-${width}.webp`);
 
 /**
- * client/src/public/promo-shots.generated.ts — адреса webp с ?v=<хэш файла>:
- * статика отдаётся с max-age на год, новый снимок должен дойти сразу.
+ * client/src/public/promo-shots.generated.ts — src и srcSet каждого снимка
+ * с ?v=<хэш файла>: статика отдаётся с max-age на год, новый снимок должен
+ * дойти сразу.
  */
 export function writeShotsModule() {
-  const names = LANDING_SHOTS.flatMap((n) => [n, `${n}-dark`]);
-  const lines = names.map((n) => {
-    const v = createHash('sha256').update(fs.readFileSync(path.join(root, 'client/public/promo', `${n}.webp`))).digest('hex').slice(0, 10);
-    return `  "${n}": "/promo/${n}.webp?v=${v}",`;
-  });
+  const lines = [];
+  for (const [name, widths] of Object.entries(LANDING_SHOTS)) {
+    for (const theme of ['', '-dark']) {
+      const id = `${name}${theme}`;
+      const url = (w) => {
+        const file = shotFile(id, w, widths[0]);
+        const v = createHash('sha256').update(fs.readFileSync(path.join(root, 'client/public/promo', file))).digest('hex').slice(0, 10);
+        return `/promo/${file}?v=${v}`;
+      };
+      const srcSet = [...widths].reverse().map((w) => `${url(w)} ${w}w`).join(', ');
+      lines.push(`  "${id}": { src: "${url(widths[0])}", srcSet: "${srcSet}" },`);
+    }
+  }
   const ts = `// Сгенерировано script/promo/capture.mjs — руками не править.
-// Снимки демо-кабинета для блока «Обзор»; ?v= сбрасывает кэш статики.
+// Снимки демо-кабинета для блока «Обзор»: src — для ПК, srcSet — с малым
+// вариантом для телефонов; ?v= сбрасывает кэш статики.
 export const PROMO_SHOTS = {
 ${lines.join('\n')}
 } as const;

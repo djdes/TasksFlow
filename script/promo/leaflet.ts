@@ -326,14 +326,17 @@ async function main() {
     if (overflow.some((d) => d > 1)) throw new Error(`Содержимое не помещается на страницу: ${overflow.join(", ")} px`);
     const pdf = await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
     await fs.writeFile(path.join(PUBLIC, "tasksflow-leaflet.pdf"), pdf);
-    // Превью страниц для лендинга — webp ~600px шириной.
+    // Превью страниц для лендинга: на странице они 52 CSS px шириной,
+    // 168 px хватает и экрану с плотностью 3×, а весят по 5–8 КБ.
+    const PREVIEW_W = 168;
+    let previewH = 0;
+    const previews: Buffer[] = [];
     for (let i = 0; i < pages; i++) {
       const png = await page.locator(".page").nth(i).screenshot({ type: "png" });
-      const data = await page.evaluate(async (b64) => {
+      const { data, h } = await page.evaluate(async ([b64, w]) => {
         const img = new Image();
         img.src = `data:image/png;base64,${b64}`;
         await img.decode();
-        const w = 640;
         const h = Math.round((img.naturalHeight * w) / img.naturalWidth);
         const canvas = document.createElement("canvas");
         canvas.width = w;
@@ -341,19 +344,26 @@ async function main() {
         const ctx = canvas.getContext("2d")!;
         ctx.imageSmoothingQuality = "high";
         ctx.drawImage(img, 0, 0, w, h);
-        return canvas.toDataURL("image/webp", 0.86).split(",")[1];
-      }, png.toString("base64"));
-      await fs.writeFile(path.join(PUBLIC, `leaflet-${i + 1}.webp`), Buffer.from(data, "base64"));
+        return { data: canvas.toDataURL("image/webp", 0.86).split(",")[1], h };
+      }, [png.toString("base64"), PREVIEW_W] as const);
+      previewH = h;
+      const webp = Buffer.from(data, "base64");
+      previews.push(webp);
+      await fs.writeFile(path.join(PUBLIC, `leaflet-${i + 1}.webp`), webp);
       await fs.writeFile(path.join(root, `output/promo/leaflet-${i + 1}.png`), png);
     }
-    const v = createHash("sha256").update(pdf).digest("hex").slice(0, 10);
+    // Одна версия на PDF и превью: меняется что угодно — меняются все адреса.
+    const hash = createHash("sha256").update(pdf);
+    for (const b of previews) hash.update(b);
+    const v = hash.digest("hex").slice(0, 10);
     await fs.writeFile(
       path.join(root, "client/src/public/promo-leaflet.generated.ts"),
       `// Сгенерировано script/promo/leaflet.ts — руками не править.
-// Листовка A4 на 2 страницы и превью страниц; ?v= сбрасывает кэш статики.
+// Листовка A4 на 2 страницы и превью страниц; ?v= (хэш PDF и превью) сбрасывает кэш статики.
 export const PROMO_LEAFLET = {
   pdf: "/promo/tasksflow-leaflet.pdf?v=${v}",
   pages: ["/promo/leaflet-1.webp?v=${v}", "/promo/leaflet-2.webp?v=${v}"],
+  pageSize: { width: ${PREVIEW_W}, height: ${previewH} },
   sizeKb: ${Math.round(pdf.length / 1024)},
 } as const;
 `,

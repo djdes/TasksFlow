@@ -1,6 +1,8 @@
-// Блок «Обзор» на лендинге: видео (ничего не качает до клика, играет, главы
-// перематывают), листовка PDF, вкладки «Руководитель / Сотрудник» (мышь и
-// стрелки), снимки под тему сайта — второй не качается; ПК светлая и 390px
+// Блок «Обзор» на лендинге: видео (ничего не качает до клика, постер WebP,
+// ПК играет 1080p, телефон — 720p, главы перематывают, в конце — экран
+// «Начать бесплатно» и «Смотреть снова»), листовка PDF, вкладки
+// «Руководитель / Сотрудник» (мышь и стрелки), снимки под тему сайта — второй
+// не качается, телефон берёт малый вариант из srcset; ПК светлая и 390px
 // тёмная без горизонтального вылета. API подменён: гость без сессии.
 // Артефакты: output/playwright/overview-*.png.
 async (page) => {
@@ -50,7 +52,7 @@ async (page) => {
       await tab.waitForFunction(() => [...document.querySelectorAll('#ov-panel-worker img')].filter((i) => i.offsetParent).every((i) => i.complete && i.naturalWidth > 0));
       check(await workerPanel.locator('img.is-light').first().isVisible(), 'light worker shot hidden in light theme');
       check(!(await workerPanel.locator('img.is-dark').first().isVisible()), 'dark worker shot visible in light theme');
-      check(!promo.some((p) => /-dark\.webp/.test(p)), `dark shots loaded in light theme: ${promo.filter((p) => p.includes('-dark')).join(', ')}`);
+      check(!promo.some((p) => /-dark(-\d+)?\.webp$/.test(p)), `dark shots loaded in light theme: ${promo.filter((p) => p.includes('-dark')).join(', ')}`);
       await tab.locator('#ov-tab-admin').click();
 
       // Листовка: PDF на 2 страницы, ссылка с ?v=.
@@ -60,11 +62,15 @@ async (page) => {
       check(pdf.ok() && /application\/pdf/.test(pdf.headers()['content-type'] || ''), `leaflet is not a PDF: ${pdf.status()}`);
       const pdfText = (await pdf.body()).toString('latin1');
       check((pdfText.match(/\/Type\s*\/Page[^s]/g) || []).length === 2, 'leaflet is not 2 pages');
+      const thumbs = await tab.locator('.ov-leaflet-pages img').evaluateAll((imgs) => imgs.map((i) => i.naturalWidth));
+      check(thumbs.length === 2 && thumbs.every((w) => w > 0 && w <= 200), `leaflet thumbs are not small: ${thumbs}`);
 
       // Видео: постер-кнопка, затем плеер; глава «Проверка» перематывает.
       const poster = tab.locator('.ov-poster');
       await poster.scrollIntoViewIfNeeded();
       await tab.waitForFunction(() => { const i = document.querySelector('.ov-poster img'); return i && i.complete && i.naturalWidth > 0; });
+      check(/\/promo\/tasksflow-overview\.webp\?v=/.test(await tab.locator('.ov-poster img').getAttribute('src') || ''), 'poster is not the WebP');
+      check(await tab.locator('.ov-video-el').getAttribute('src') === null, 'video has src before play');
       await tab.screenshot({ path: 'output/playwright/overview-desktop.png' });
       const canPlay = await tab.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"') !== '');
       await poster.click();
@@ -78,9 +84,29 @@ async (page) => {
         const state = await tab.evaluate(() => ({ t: document.querySelector('.ov-video-el').currentTime, cur: document.querySelector('.ov-chapter[aria-current="true"]')?.textContent }));
         check(state.t < 53, `chapter seek landed at ${state.t}`);
         check(/Проверка/.test(state.cur || ''), `current chapter: ${state.cur}`);
-        await tab.evaluate(() => document.querySelector('.ov-video-el').pause());
       }
-      check(promo.some((p) => p.endsWith('.mp4')), 'mp4 not requested after play');
+      check(/\/promo\/tasksflow-overview\.mp4\?v=/.test(await tab.locator('.ov-video-el').getAttribute('src') || ''), 'desktop did not pick the 1080p file');
+      check(!promo.some((p) => p.endsWith('-720.mp4')), 'desktop requested the 720p file');
+      if (canPlay) check(promo.includes('tasksflow-overview.mp4'), 'mp4 not requested after play');
+
+      // Конец ролика: экран с «Начать бесплатно», плеер без кнопок.
+      if (canPlay) {
+        await tab.evaluate(() => { const v = document.querySelector('.ov-video-el'); v.currentTime = v.duration - 0.4; return v.play(); });
+      } else {
+        await tab.evaluate(() => document.querySelector('.ov-video-el').dispatchEvent(new Event('ended')));
+      }
+      const end = tab.locator('.ov-end');
+      await end.waitFor({ timeout: 10000 });
+      check(await end.locator('.ov-end-primary', { hasText: 'Начать бесплатно' }).isVisible(), 'end screen has no «Начать бесплатно»');
+      check(await end.locator('a[href="/demo"]').isVisible(), 'end screen has no demo link');
+      check(await tab.locator('.ov-video-el').getAttribute('controls') === null, 'player controls stay over the end screen');
+      await tab.locator('.ov-player').screenshot({ path: 'output/playwright/overview-end.png' });
+      await end.locator('.ov-end-replay').click();
+      check(await end.count() === 0, 'end screen stays after «Смотреть снова»');
+      if (canPlay) {
+        await tab.waitForFunction(() => { const v = document.querySelector('.ov-video-el'); return !v.paused && v.currentTime < 5; }, null, { timeout: 10000 });
+      }
+      await tab.evaluate(() => document.querySelector('.ov-video-el').pause());
 
       // Видео в JSON-LD главной.
       const ld = await tab.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)));
@@ -106,8 +132,29 @@ async (page) => {
       await tab.locator('#ov-panel-worker').scrollIntoViewIfNeeded();
       await tab.waitForFunction(() => [...document.querySelectorAll('#ov-panel-worker img')].filter((i) => i.offsetParent).every((i) => i.complete && i.naturalWidth > 0));
       check(await tab.locator('#ov-panel-worker img.is-dark').first().isVisible(), 'dark worker shot hidden in dark theme');
-      check(!promo.some((p) => /^(admin|worker)-[a-z-]+(?<!-dark)\.webp$/.test(p)), `light shots loaded in dark theme: ${promo.join(', ')}`);
+      const shots = promo.filter((p) => /^(admin|worker)-.*\.webp$/.test(p));
+      check(!shots.some((p) => !/-dark(-\d+)?\.webp$/.test(p)), `light shots loaded in dark theme: ${shots.join(', ')}`);
+      // Телефону хватает малого варианта из srcset.
+      check(shots.includes('worker-tasks-dark-480.webp') && !shots.includes('worker-tasks-dark.webp'), `phone loaded full-size shots: ${shots.join(', ')}`);
       await section.screenshot({ path: 'output/playwright/overview-390-dark.png' });
+
+      // Телефон играет 720p.
+      await tab.locator('.ov-poster').scrollIntoViewIfNeeded();
+      await tab.locator('.ov-poster').click();
+      check(/\/promo\/tasksflow-overview-720\.mp4\?v=/.test(await tab.locator('.ov-video-el').getAttribute('src') || ''), 'phone did not pick the 720p file');
+      await tab.evaluate(() => document.querySelector('.ov-video-el').pause());
+      // Экран после ролика влезает в плеер телефона.
+      await tab.evaluate(() => document.querySelector('.ov-video-el').dispatchEvent(new Event('ended')));
+      await tab.locator('.ov-end').waitFor();
+      const fit = await tab.evaluate(() => {
+        const box = document.querySelector('.ov-player').getBoundingClientRect();
+        return [...document.querySelectorAll('.ov-end :is(p, a, button)')].filter((e) => e.offsetParent).every((e) => {
+          const r = e.getBoundingClientRect();
+          return r.top >= box.top && r.bottom <= box.bottom && r.left >= box.left && r.right <= box.right;
+        });
+      });
+      check(fit, 'end screen does not fit the 390px player');
+      await tab.locator('.ov-player').screenshot({ path: 'output/playwright/overview-end-390-dark.png' });
       check(errors.length === 0, `390 errors: ${errors.join('; ')}`);
       await tab.close();
     }
@@ -115,5 +162,5 @@ async (page) => {
     await context.close().catch(() => {});
   }
   if (failures.length) throw new Error(failures.join('\n'));
-  return { checks: 'nav link, no mp4 before play, play + chapter seek, role tabs (click, arrows, focus), theme shots without the other theme, leaflet PDF 2 pages, VideoObject, 390 dark fits', failures };
+  return { checks: 'nav link, no mp4 before play, webp poster, 1080p on desktop / 720p on phone, play + chapter seek, end screen + replay, role tabs (click, arrows, focus), theme shots without the other theme, small srcset shots on phone, leaflet PDF 2 pages + small thumbs, VideoObject, 390 dark fits', failures };
 }

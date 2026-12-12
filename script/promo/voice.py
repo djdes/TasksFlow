@@ -2,11 +2,9 @@
 
 Синтезатор — Vosk TTS (Apache 2.0, коммерческое использование разрешено),
 русская модель vosk-model-tts-ru-0.9-multi, голос из narration.json.
-Модель (~750 МБ) скачивается отдельно, в git её нет:
-
-    python3 -m venv /tmp/tts && /tmp/tts/bin/pip install vosk-tts soundfile numpy
-    curl -LO https://alphacephei.com/vosk/models/vosk-model-tts-ru-0.9-multi.zip  # распаковать
-    /tmp/tts/bin/python script/promo/voice.py --model <папка модели>
+Модель (~750 МБ) в git не лежит: `npm run promo:voice` (voice.sh) сам
+поставит venv и модель в ~/.cache/tasksflow-promo и запустит этот скрипт.
+Вручную: python voice.py --model <папка vosk-model-tts-ru-0.9-multi>.
 
 Пишет output/promo/voice/<id>.wav и output/promo/voice/timing.json — по ним
 video.mjs раскладывает сцены, субтитры и звук.

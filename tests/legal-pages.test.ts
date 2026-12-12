@@ -25,6 +25,7 @@ import {
   hasAnalytics,
   readConsent,
   startAnalytics,
+  trackGoal,
   writeConsent,
 } from "../client/src/public/analytics";
 
@@ -242,6 +243,27 @@ describe("согласие на аналитику", () => {
     expect(win.ym.a[0][0]).toBe(12345678);
     expect(win.ym.a[0][1]).toBe("init");
     expect(win.dataLayer).toHaveLength(2);
+  });
+
+  it("trackGoal: без согласия (счётчики не подключены) — ничего; после — reachGoal и событие GA", () => {
+    const doc = { createElement: () => ({}), head: { appendChild: () => {} } };
+    const win: any = { document: doc };
+    trackGoal("promo_video_play", win);
+    expect(win.ym).toBeUndefined();
+    expect(win.dataLayer).toBeUndefined();
+
+    startAnalytics({ ym: "12345678", ga: "G-TEST1234" }, win);
+    trackGoal("promo_video_play", win);
+    expect([...win.ym.a[1]]).toEqual([12345678, "reachGoal", "promo_video_play"]);
+    expect([...win.dataLayer[2]]).toEqual(["event", "promo_video_play"]);
+
+    // Сломанный счётчик не роняет страницу.
+    win.ym = () => {
+      throw new Error("blocked");
+    };
+    expect(() => trackGoal("promo_video_end", win)).not.toThrow();
+    // На сервере (SSR) окна нет.
+    expect(() => trackGoal("promo_video_end", undefined)).not.toThrow();
   });
 });
 

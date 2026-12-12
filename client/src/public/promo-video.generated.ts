@@ -2,14 +2,17 @@
 // Видео-обзор для лендинга: файлы в client/public/promo, ?v= сбрасывает кэш
 // (статика отдаётся с max-age на год).
 export const PROMO_VIDEO = {
-  src: "/promo/tasksflow-overview.mp4?v=a841a99c33",
-  poster: "/promo/tasksflow-overview.jpg?v=a841a99c33",
-  captions: "/promo/tasksflow-overview.vtt?v=a841a99c33",
+  src: "/promo/tasksflow-overview.mp4?v=8b9c82c810",
+  srcSmall: "/promo/tasksflow-overview-720.mp4?v=8b9c82c810",
+  poster: "/promo/tasksflow-overview.jpg?v=8b9c82c810",
+  posterWebp: "/promo/tasksflow-overview.webp?v=8b9c82c810",
+  captions: "/promo/tasksflow-overview.vtt?v=8b9c82c810",
   width: 1920,
   height: 1080,
   duration: 93,
-  published: "2026-12-12",
-  sizeMb: 8.4,
+  published: "2026-12-13",
+  sizeMb: 5.1,
+  sizeMbSmall: 3,
   chapters: [
     { title: "Что это", start: 0 },
     { title: "Новая задача", start: 10.7 },

@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { PROMO_VIDEO } from "../client/src/public/promo-video.generated";
 import { PROMO_SHOTS } from "../client/src/public/promo-shots.generated";
 import { PROMO_LEAFLET } from "../client/src/public/promo-leaflet.generated";
-import { chapterAt, clock } from "../client/src/public/landing/PromoVideo";
+import { chapterAt, clock, pickVideoSrc } from "../client/src/public/landing/PromoVideo";
 import { OVERVIEW_ROLES, OVERVIEW_WHAT, OVERVIEW_WHO, OVERVIEW_WHY } from "../client/src/public/landing/overview-content";
 import { promoVideoLd } from "../client/src/public/seo";
 import { render } from "../client/src/public/entry-server";
@@ -26,27 +26,46 @@ const sha10 = (...files: string[]) => {
 };
 
 describe("промо-файлы и их версии", () => {
-  it("видео, субтитры и постер на месте, ?v= — хэш всех трёх", () => {
-    const files = [PROMO_VIDEO.src, PROMO_VIDEO.captions, PROMO_VIDEO.poster].map(fileOf);
+  it("ролик 1080p и 720p, субтитры и постеры на месте, ?v= — хэш всех файлов", () => {
+    // Порядок — как в writeModule (script/promo/video.mjs).
+    const urls = [PROMO_VIDEO.src, PROMO_VIDEO.srcSmall, PROMO_VIDEO.captions, PROMO_VIDEO.poster, PROMO_VIDEO.posterWebp];
+    const files = urls.map(fileOf);
     for (const f of files) expect(fs.existsSync(f), f).toBe(true);
-    expect(versionOf(PROMO_VIDEO.src)).toBe(sha10(...files));
-    expect(versionOf(PROMO_VIDEO.poster)).toBe(versionOf(PROMO_VIDEO.src));
-    // Ролик для лендинга не должен разрастаться: грузится по клику, но с телефона.
-    expect(fs.statSync(fileOf(PROMO_VIDEO.src)).size).toBeLessThan(15 * 1024 * 1024);
+    const v = sha10(...files);
+    for (const u of urls) expect(versionOf(u), u).toBe(v);
+    // Ролики не должны разрастаться: грузятся по клику, но и с телефона.
+    const big = fs.statSync(fileOf(PROMO_VIDEO.src)).size;
+    const small = fs.statSync(fileOf(PROMO_VIDEO.srcSmall)).size;
+    expect(big).toBeLessThan(8 * 1024 * 1024);
+    expect(small).toBeLessThan(big);
+    expect(Math.abs(big / 1024 / 1024 - PROMO_VIDEO.sizeMb)).toBeLessThan(0.1);
+    expect(Math.abs(small / 1024 / 1024 - PROMO_VIDEO.sizeMbSmall)).toBeLessThan(0.1);
+    // Постер на странице — WebP, лёгкий; JPG — только для JSON-LD.
+    expect(fs.statSync(fileOf(PROMO_VIDEO.posterWebp)).size).toBeLessThan(150 * 1024);
     expect(fs.readFileSync(fileOf(PROMO_VIDEO.captions), "utf8").startsWith("WEBVTT")).toBe(true);
   });
 
-  it("снимки интерфейса: светлый и тёмный у каждого, ?v= — хэш файла", () => {
-    for (const [name, url] of Object.entries(PROMO_SHOTS)) {
-      expect(fs.existsSync(fileOf(url)), url).toBe(true);
-      expect(versionOf(url), name).toBe(sha10(fileOf(url)));
+  it("снимки интерфейса: светлый и тёмный, полный и малый вариант, ?v= — хэш файла", () => {
+    for (const [name, shot] of Object.entries(PROMO_SHOTS)) {
+      const variants = shot.srcSet.split(", ").map((part) => part.split(" ")[0]);
+      expect(variants, name).toHaveLength(2);
+      expect(variants[1], name).toBe(shot.src);
+      for (const url of variants) {
+        expect(fs.existsSync(fileOf(url)), url).toBe(true);
+        expect(versionOf(url), url).toBe(sha10(fileOf(url)));
+      }
+      // Малый вариант — правда меньше.
+      expect(fs.statSync(fileOf(variants[0])).size, name).toBeLessThan(fs.statSync(fileOf(shot.src)).size);
       if (!name.endsWith("-dark")) expect(PROMO_SHOTS).toHaveProperty(`${name}-dark`);
     }
   });
 
-  it("листовка: PDF на 2 страницы и превью, ?v= — хэш PDF", () => {
+  it("листовка: PDF на 2 страницы и маленькие превью, ?v= — хэш PDF и превью", () => {
     const pdf = fileOf(PROMO_LEAFLET.pdf);
-    expect(versionOf(PROMO_LEAFLET.pdf)).toBe(sha10(pdf));
+    const previews = PROMO_LEAFLET.pages.map(fileOf);
+    expect(versionOf(PROMO_LEAFLET.pdf)).toBe(sha10(pdf, ...previews));
+    for (const p of PROMO_LEAFLET.pages) expect(versionOf(p)).toBe(versionOf(PROMO_LEAFLET.pdf));
+    for (const f of previews) expect(fs.statSync(f).size, f).toBeLessThan(20 * 1024);
     const text = fs.readFileSync(pdf).toString("latin1");
     expect(text.startsWith("%PDF-")).toBe(true);
     expect(text.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(2);
@@ -80,18 +99,43 @@ describe("главы видео", () => {
   });
 });
 
+describe("какой ролик играть", () => {
+  it("ПК — 1080p, телефон — 720p", () => {
+    expect(pickVideoSrc(1440)).toBe(PROMO_VIDEO.src);
+    expect(pickVideoSrc(768)).toBe(PROMO_VIDEO.src);
+    expect(pickVideoSrc(767)).toBe(PROMO_VIDEO.srcSmall);
+    expect(pickVideoSrc(390)).toBe(PROMO_VIDEO.srcSmall);
+  });
+
+  it("экономия трафика и медленная сеть — 720p и на ПК", () => {
+    expect(pickVideoSrc(1440, { saveData: true })).toBe(PROMO_VIDEO.srcSmall);
+    for (const t of ["slow-2g", "2g", "3g"]) expect(pickVideoSrc(1440, { effectiveType: t }), t).toBe(PROMO_VIDEO.srcSmall);
+    expect(pickVideoSrc(1440, { effectiveType: "4g", saveData: false })).toBe(PROMO_VIDEO.src);
+    expect(pickVideoSrc(1440, null)).toBe(PROMO_VIDEO.src);
+  });
+});
+
 describe("лендинг", () => {
   it("SSR: блок «Обзор» с видео, листовкой и экранами обеих ролей", () => {
     const html = render("/", { featuredPosts: [], totalPosts: 0 }, "https://tasksflow.ru").appHtml.replace(/<!-- -->/g, "");
     expect(html).toContain('id="overview"');
     expect(html).toContain(OVERVIEW_WHAT.slice(0, 40));
-    expect(html).toContain(`src="${PROMO_VIDEO.src}"`);
+    // Ролик в разметке не указан: файл выбирается и качается только по клику.
+    expect(html).not.toContain("tasksflow-overview.mp4");
+    expect(html).not.toContain("tasksflow-overview-720.mp4");
     expect(html).toContain('preload="none"');
+    expect(html).toContain(`src="${PROMO_VIDEO.posterWebp}"`);
     expect(html).toContain(`href="${PROMO_LEAFLET.pdf}"`);
     for (const [title] of OVERVIEW_WHY) expect(html).toContain(title);
     for (const w of OVERVIEW_WHO) expect(html).toContain(w);
     for (const role of Object.values(OVERVIEW_ROLES)) for (const p of role.points) expect(html).toContain(p);
-    for (const url of Object.values(PROMO_SHOTS)) expect(html).toContain(url);
+    for (const shot of Object.values(PROMO_SHOTS)) {
+      expect(html).toContain(`src="${shot.src}"`);
+      expect(html).toContain(`srcSet="${shot.srcSet}"`);
+    }
+    for (const p of PROMO_LEAFLET.pages) expect(html).toContain(p);
+    // Экран после ролика появляется только по событию ended.
+    expect(html).not.toContain("ov-end");
     // Неактивная вкладка есть в разметке, но скрыта.
     expect(html).toMatch(/id="ov-panel-worker"[^>]*hidden/);
   });

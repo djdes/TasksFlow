@@ -4,6 +4,8 @@ import { PromoVideo } from "./PromoVideo";
 import { OVERVIEW_ROLES, OVERVIEW_WHO, OVERVIEW_WHO_LEAD, OVERVIEW_WHO_NOTE, OVERVIEW_WHY } from "./overview-content";
 import { PROMO_LEAFLET } from "../promo-leaflet.generated";
 import { PROMO_SHOTS } from "../promo-shots.generated";
+import { trackGoal } from "../analytics";
+import { PROMO_GOALS } from "./promo-goals";
 
 type ShotName = "admin-tasks" | "admin-verify" | "worker-tasks" | "worker-task";
 type Role = keyof typeof OVERVIEW_ROLES;
@@ -26,27 +28,36 @@ const ROLES = Object.keys(OVERVIEW_ROLES) as Role[];
 /**
  * Снимок демо-кабинета в светлой и тёмной теме — виден тот, что под тему
  * сайта; второй скрыт (display: none) и с loading="lazy" не качается.
+ * srcSet + sizes: телефон берёт малый вариант (960 / 480 px), ПК — полный.
  */
-function Shot({ name, sizes }: { name: ShotName; sizes: { width: number; height: number } }) {
+function Shot({ name, box, sizes }: { name: ShotName; box: { width: number; height: number }; sizes: string }) {
+  const light = PROMO_SHOTS[name];
+  const dark = PROMO_SHOTS[`${name}-dark`];
   return (
     <>
-      <img className="ov-shot-img is-light" src={PROMO_SHOTS[name]} alt={SHOT_ALT[name]} {...sizes} loading="lazy" decoding="async" />
-      <img className="ov-shot-img is-dark" src={PROMO_SHOTS[`${name}-dark`]} alt={SHOT_ALT[name]} {...sizes} loading="lazy" decoding="async" />
+      <img className="ov-shot-img is-light" src={light.src} srcSet={light.srcSet} sizes={sizes} alt={SHOT_ALT[name]} {...box} loading="lazy" decoding="async" />
+      <img className="ov-shot-img is-dark" src={dark.src} srcSet={dark.srcSet} sizes={sizes} alt={SHOT_ALT[name]} {...box} loading="lazy" decoding="async" />
     </>
   );
 }
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 780, height: 1688 };
+/** Ширина рамки на странице — по .ov-panel-stage в public.css. */
+const SIZES = {
+  browser: "(min-width: 1024px) 600px, 88vw",
+  browserSecond: "(min-width: 1024px) 390px, 55vw",
+  phone: "(min-width: 640px) 260px, 40vw",
+} as const;
 
-function Browser({ name, className = "" }: { name: ShotName; className?: string }) {
+function Browser({ name, className = "", sizes = SIZES.browser }: { name: ShotName; className?: string; sizes?: string }) {
   return (
     <div className={`ov-browser ${className}`}>
       <div className="ov-browser-bar" aria-hidden="true">
         <i /><i /><i />
         <span>tasksflow.ru</span>
       </div>
-      <Shot name={name} sizes={DESKTOP} />
+      <Shot name={name} box={DESKTOP} sizes={sizes} />
     </div>
   );
 }
@@ -54,7 +65,7 @@ function Browser({ name, className = "" }: { name: ShotName; className?: string 
 function Phone({ name, className = "" }: { name: ShotName; className?: string }) {
   return (
     <div className={`ov-phone ${className}`}>
-      <Shot name={name} sizes={PHONE} />
+      <Shot name={name} box={PHONE} sizes={SIZES.phone} />
     </div>
   );
 }
@@ -65,7 +76,11 @@ function Phone({ name, className = "" }: { name: ShotName; className?: string })
  * есть в SSR-разметке (неактивная — hidden), картинки грузятся лениво.
  */
 function RoleScreens() {
-  const [role, setRole] = useState<Role>("admin");
+  const [role, setRoleState] = useState<Role>("admin");
+  const setRole = (r: Role) => {
+    if (r === "worker" && role !== "worker") trackGoal(PROMO_GOALS.worker);
+    setRoleState(r);
+  };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
@@ -123,7 +138,7 @@ function RoleScreens() {
               {r === "admin" ? (
                 <>
                   <Browser name={main} />
-                  <Browser name={second} className="is-second" />
+                  <Browser name={second} className="is-second" sizes={SIZES.browserSecond} />
                 </>
               ) : (
                 <>
@@ -143,10 +158,10 @@ function RoleScreens() {
 function Leaflet() {
   const mb = (PROMO_LEAFLET.sizeKb / 1024).toFixed(1).replace(".", ",");
   return (
-    <a className="ov-leaflet" href={PROMO_LEAFLET.pdf} target="_blank" rel="noopener">
+    <a className="ov-leaflet" href={PROMO_LEAFLET.pdf} target="_blank" rel="noopener" onClick={() => trackGoal(PROMO_GOALS.leaflet)}>
       <span className="ov-leaflet-pages" aria-hidden="true">
         {PROMO_LEAFLET.pages.map((src) => (
-          <img key={src} src={src} alt="" width={640} height={905} loading="lazy" decoding="async" />
+          <img key={src} src={src} alt="" {...PROMO_LEAFLET.pageSize} loading="lazy" decoding="async" />
         ))}
       </span>
       <span className="ov-leaflet-copy">

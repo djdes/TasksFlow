@@ -13,10 +13,11 @@ PDF на 2 страницы с базовыми ценами и экраны р�
 | --- | --- | --- |
 | Блок на лендинге | `client/src/public/landing/Overview.tsx`, `PromoVideo.tsx`, стили `.ov-*` в `public.css` | — |
 | Тексты «что / зачем / для кого / роли» | `client/src/public/landing/overview-content.ts` — один текст для лендинга и листовки | — |
-| Снимки интерфейса | `script/promo/capture.mjs` | `client/public/promo/{admin,worker}-*.webp` (+ `-dark`), `promo-shots.generated.ts` |
-| Озвучка | `script/promo/narration.json` (текст), `voice.py` (синтез) | `output/promo/voice/` (не в git) |
-| Видео | `script/promo/video.html` (сцена), `video.mjs` (кадры → ffmpeg) | `client/public/promo/tasksflow-overview.{mp4,jpg,vtt}`, `promo-video.generated.ts` |
-| Листовка | `script/promo/leaflet.ts` | `client/public/promo/tasksflow-leaflet.pdf`, `leaflet-{1,2}.webp`, `promo-leaflet.generated.ts` |
+| Снимки интерфейса | `script/promo/capture.mjs` | `client/public/promo/{admin,worker}-*.webp` (+ `-dark`, + малые `-960` / `-480` для телефонов), `promo-shots.generated.ts` |
+| Озвучка | `script/promo/narration.json` (текст), `voice.sh` (установка) и `voice.py` (синтез) | `output/promo/voice/` (не в git) |
+| Видео | `script/promo/video.html` (сцена), `video.mjs` (кадры → ffmpeg) | `client/public/promo/tasksflow-overview.{mp4,jpg,webp,vtt}`, `tasksflow-overview-720.mp4`, `promo-video.generated.ts` |
+| Листовка | `script/promo/leaflet.ts` | `client/public/promo/tasksflow-leaflet.pdf`, `leaflet-{1,2}.webp` (168 px), `promo-leaflet.generated.ts` |
+| Цели Метрики | `client/src/public/landing/promo-goals.ts`, `trackGoal` в `analytics.ts` | — |
 
 Модули `client/src/public/promo-*.generated.ts` руками не правят: в них
 адреса файлов с `?v=<хэш>`. Статика отдаётся с `max-age` на год, и без
@@ -27,9 +28,49 @@ PDF на 2 страницы с базовыми ценами и экраны р�
 Видео ещё попадает в JSON-LD главной (`VideoObject`, `promoVideoLd` в
 `seo.ts`), а ссылки на видео и листовку — в `/llms.txt`.
 
+## Сколько весит и что грузится
+
+Страница при открытии ролик не качает: в SSR у `<video>` нет `src`, виден
+постер WebP (~60 КБ). Файл ставится по первому клику («Смотреть» или
+глава), и плеер выбирает его сам (`pickVideoSrc` в `PromoVideo.tsx`):
+
+- ПК — `tasksflow-overview.mp4`, 1080p, H.264 CRF 26 (~5 МБ);
+- экран уже 768 px, «Экономия трафика» или сеть 2G/3G —
+  `tasksflow-overview-720.mp4` (~3 МБ).
+
+Снимки интерфейса отдаются через `srcset`/`sizes`: телефон берёт малый
+вариант (960 / 480 px), ПК с плотным экраном — полный. Тёмный вариант
+скрыт и с `loading="lazy"` не качается. Превью листовки — по ~7 КБ.
+
+После ролика — экран «Попробуйте на своей команде» с «Начать бесплатно»,
+«Открыть демо» и «Смотреть снова».
+
+## Цели Метрики
+
+Блок шлёт цели (`ym reachGoal` и событие GA) только после согласия на
+аналитику — без него `trackGoal` ничего не делает. Чтобы цели появились в
+отчётах, в Метрике заводят цели типа «JavaScript-событие» с этими
+идентификаторами (`promo-goals.ts`):
+
+| Цель | Когда |
+| --- | --- |
+| `promo_video_play` | первый запуск ролика |
+| `promo_video_end` | ролик досмотрен |
+| `promo_video_cta` | «Начать бесплатно» на экране после ролика |
+| `promo_leaflet` | открыли листовку |
+| `promo_role_worker` | переключили экраны на «Сотрудник» |
+
 ## Как пересобрать
 
-Нужна сборка: Chromium снимает UI-превью без базы, как `npm run smoke`.
+Всё сразу — сборка, снимки, озвучка, видео и листовка (~15 минут, при
+первом запуске ещё скачивается модель озвучки):
+
+```bash
+npm run promo
+```
+
+По шагам. Нужна сборка: Chromium снимает UI-превью без базы, как
+`npm run smoke`.
 
 ```bash
 npm run build
@@ -39,12 +80,19 @@ npm run build
 npm run promo:shots      # снимки демо-кабинета: output/promo/shots + webp для лендинга
 ```
 
+`node script/promo/capture.mjs --webp` только пережимает webp и модуль из
+уже снятых кадров.
+
+```bash
+npm run promo:voice      # озвучка; первый запуск ставит Vosk TTS и модель
+```
+
 ```bash
 npm run promo:leaflet    # PDF A4 на 2 страницы; падает, если что-то не влезло
 ```
 
 ```bash
-npm run promo:video      # ~10 минут: 93 с × 30 кадров, затем ffmpeg
+npm run promo:video      # ~10 минут: 93 с × 30 кадров, сразу в 1080p и 720p
 ```
 
 `node script/promo/video.mjs --stills 12,50` снимает только отдельные кадры
@@ -59,8 +107,10 @@ npm run promo:video      # ~10 минут: 93 с × 30 кадров, затем 
 Синтезатор — Vosk TTS (лицензия Apache 2.0, коммерческое использование
 разрешено), модель `vosk-model-tts-ru-0.9-multi`, голос 2. Silero и голос
 Piper `ruslan` — под некоммерческими лицензиями (CC BY-NC), их не берём.
-Модель весит ~750 МБ и в репозиторий не кладётся. Установка — в шапке
-`script/promo/voice.py`.
+Модель весит ~750 МБ и в репозиторий не кладётся: `npm run promo:voice`
+(`script/promo/voice.sh`) сам ставит venv и модель в
+`~/.cache/tasksflow-promo` (или `$TASKSFLOW_PROMO_CACHE`; своя папка
+модели — `$VOSK_TTS_MODEL`).
 
 Текст озвучки и субтитров лежит в `narration.json`. `text` — то, что видно в
 субтитрах. `say` — то, что произносится: ударения ставятся знаком `+`
@@ -77,6 +127,6 @@ Piper `ruslan` — под некоммерческими лицензиями (C
   акций и цены из базы в неё не попадают, только базовые.
 - Поменялся текст в `overview-content.ts` → `promo:leaflet` (лендинг
   обновится сам).
-- Поменялся текст озвучки → `voice.py`, затем `promo:video`.
+- Поменялся текст озвучки → `promo:voice`, затем `promo:video`.
 
 Smoke блока — `script/smoke-overview.js` (`SMOKE_ONLY=overview npm run smoke`).
