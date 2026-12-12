@@ -9,6 +9,13 @@ async (page) => {
   const base = new URL(page.url()).origin;
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
+  // Событие play от клика по постеру — до того, как слать ended: onPlay снимает
+  // «закончилось», и запоздалый play на медленном раннере погасил бы экран.
+  const armPlayed = (tab) => tab.evaluate(() => {
+    window.__ovPlayed = false;
+    document.querySelector('.ov-video-el').addEventListener('play', () => { window.__ovPlayed = true; });
+  });
+  const waitPlayed = (tab) => tab.waitForFunction(() => window.__ovPlayed, null, { timeout: 15000 });
   const context = await page.context().browser().newContext({ serviceWorkers: 'block' });
   try {
     const run = async ({ width, height, theme }) => {
@@ -73,7 +80,9 @@ async (page) => {
       check(await tab.locator('.ov-video-el').getAttribute('src') === null, 'video has src before play');
       await tab.screenshot({ path: 'output/playwright/overview-desktop.png' });
       const canPlay = await tab.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"') !== '');
+      await armPlayed(tab);
       await poster.click();
+      await waitPlayed(tab);
       check(await poster.count() === 0, 'poster stays after click');
       check(await tab.locator('.ov-video-el').getAttribute('controls') !== null, 'video controls not shown after start');
       if (canPlay) {
@@ -142,7 +151,9 @@ async (page) => {
 
       // Телефон играет 720p.
       await tab.locator('.ov-poster').scrollIntoViewIfNeeded();
+      await armPlayed(tab);
       await tab.locator('.ov-poster').click();
+      await waitPlayed(tab);
       check(/\/promo\/tasksflow-overview-720\.mp4\?v=/.test(await tab.locator('.ov-video-el').getAttribute('src') || ''), 'phone did not pick the 720p file');
       await tab.evaluate(() => document.querySelector('.ov-video-el').pause());
       // Экран после ролика влезает в плеер телефона.
