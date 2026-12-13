@@ -1291,20 +1291,21 @@ html[data-motion="reduced"] .post-featured:hover .post-cover > div { transform: 
 @media (min-width: 640px) and (max-width: 1023px) { .ov-side { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .ov-video { margin: 0; min-width: 0; }
+/* Ролик светлый (палитра лендинга) в обеих темах страницы: подложка — его фон,
+   тонкая рамка отделяет кадр от светлой страницы. */
 .ov-player {
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 22px;
-  background: hsl(232 45% 10%);
-  box-shadow: var(--tf-shadow-lg);
+  background: #f3f4f7;
+  box-shadow: 0 0 0 1px rgb(15 23 41 / 0.08), var(--tf-shadow-lg);
 }
-.ov-video-el { display: block; width: 100%; height: 100%; object-fit: contain; background: hsl(232 45% 10%); }
+.ov-video-el { display: block; width: 100%; height: 100%; object-fit: contain; background: #f3f4f7; }
 .ov-video-el:focus-visible { outline: 3px solid hsl(var(--primary)); outline-offset: -3px; }
-.ov-poster { position: absolute; inset: 0; display: block; width: 100%; padding: 0; border: 0; cursor: pointer; background: hsl(232 45% 10%); }
+.ov-poster { position: absolute; inset: 0; display: block; width: 100%; padding: 0; border: 0; cursor: pointer; background: #f3f4f7; }
 .ov-poster img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
 .ov-poster:hover img { scale: 1.02; }
-.ov-poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 60%, rgb(8 10 30 / 0.35)); }
 .ov-poster:focus-visible { outline: 3px solid hsl(var(--primary)); outline-offset: -3px; }
 .ov-poster-cta {
   position: absolute; left: 18px; bottom: 18px; z-index: 1;
@@ -1313,7 +1314,7 @@ html[data-motion="reduced"] .post-featured:hover .post-cover > div { transform: 
   border-radius: 999px;
   background: #fff; color: hsl(232 45% 14%);
   font-size: 15px; font-weight: 700; letter-spacing: -0.01em;
-  box-shadow: 0 0 0 6px rgb(255 255 255 / 0.16), 0 18px 40px -12px rgb(0 0 0 / 0.6);
+  box-shadow: 0 0 0 1px rgb(15 23 41 / 0.07), 0 16px 34px -14px rgb(30 41 120 / 0.5);
 }
 .ov-play {
   width: 40px; height: 40px;
@@ -1327,23 +1328,24 @@ html[data-motion="reduced"] .post-featured:hover .post-cover > div { transform: 
 .ov-poster-time { color: hsl(232 12% 46%); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) {
   .ov-player { border-radius: 16px; }
-  .ov-poster-cta { left: 10px; bottom: 10px; gap: 8px; padding: 4px 11px 4px 4px; font-size: 13px; box-shadow: 0 0 0 4px rgb(255 255 255 / 0.16); }
+  .ov-poster-cta { left: 10px; bottom: 10px; gap: 8px; padding: 4px 11px 4px 4px; font-size: 13px; box-shadow: 0 0 0 1px rgb(15 23 41 / 0.07), 0 10px 22px -10px rgb(30 41 120 / 0.5); }
   .ov-play { width: 32px; height: 32px; }
   .ov-play svg { width: 16px; height: 16px; }
   .ov-poster-time { font-size: 12px; }
 }
 
-/* Экран после видео: что делать дальше. Поверх последнего кадра, плеер всегда тёмный. */
+/* Экран после видео: что делать дальше. Поверх последнего кадра; ролик светлый
+   в обеих темах страницы, поэтому и экран светлый, цвета — без переменных темы. */
 .ov-end {
   position: absolute; inset: 0; z-index: 2;
   display: grid; place-content: center; justify-items: center; gap: 6px;
-  padding: 16px; text-align: center; color: #fff;
-  background: rgb(10 12 34 / 0.78);
+  padding: 16px; text-align: center; color: #0f1729;
+  background: rgb(243 244 247 / 0.86);
   backdrop-filter: blur(6px);
   animation: ov-end-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .ov-end-title { font-family: var(--tf-display); font-size: clamp(1.15rem, 0.9rem + 1.4vw, 1.75rem); font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
-.ov-end-text { font-size: 15px; color: rgb(255 255 255 / 0.78); }
+.ov-end-text { font-size: 15px; color: #4b5563; }
 .ov-end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 .ov-end-primary, .ov-end-secondary, .ov-end-replay {
   display: inline-flex; align-items: center; gap: 6px;
@@ -1353,11 +1355,11 @@ html[data-motion="reduced"] .post-featured:hover .post-cover > div { transform: 
 }
 .ov-end-primary { background: hsl(var(--primary)); color: #fff; box-shadow: 0 10px 24px -10px hsl(var(--primary) / 0.9); }
 .ov-end-primary:hover { scale: 1.03; }
-.ov-end-secondary { background: #fff; color: hsl(232 45% 14%); }
-.ov-end-secondary:hover { background: rgb(255 255 255 / 0.88); }
-.ov-end-replay { color: rgb(255 255 255 / 0.85); }
-.ov-end-replay:hover { color: #fff; background: rgb(255 255 255 / 0.12); }
-.ov-end :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ov-end-secondary { background: #fff; color: #0f1729; box-shadow: 0 0 0 1px #e5e7eb, 0 1px 2px rgb(16 24 40 / 0.05); }
+.ov-end-secondary:hover { background: #f8f9fb; }
+.ov-end-replay { color: rgb(15 23 41 / 0.75); }
+.ov-end-replay:hover { color: #0f1729; background: rgb(15 23 41 / 0.06); }
+.ov-end :is(a, button):focus-visible { outline: 2px solid #5566f6; outline-offset: 2px; }
 @keyframes ov-end-in { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 480px) {
   .ov-end { gap: 2px; padding: 10px; }

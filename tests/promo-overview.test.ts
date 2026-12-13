@@ -25,6 +25,7 @@ import {
   richParts,
 } from "../client/src/public/landing/overview-content";
 import { promoVideoLd } from "../client/src/public/seo";
+import { SETAP, SETAP_SITE, setap } from "../script/promo/setap";
 import { render } from "../client/src/public/entry-server";
 
 const PUBLIC = path.join(__dirname, "../client/public");
@@ -199,6 +200,62 @@ describe("тон текстов «Обзора» и ролика", () => {
 
   it("премия — опция компании, не суть сервиса: в текстах и озвучке её нет", () => {
     for (const t of texts) expect(t, t).not.toMatch(/преми/i);
+  });
+});
+
+describe("СЕТАП в ролике и листовке", () => {
+  const narration = JSON.parse(fs.readFileSync(path.join(__dirname, "../script/promo/narration.json"), "utf8")) as {
+    lines: { id: string; text: string; say?: string }[];
+  };
+  const read = (file: string) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+
+  it("в субтитрах и озвучке — «СЕТАП» с ударением на «а», не WeSetup", () => {
+    for (const l of narration.lines) {
+      expect(l.text, l.id).not.toContain("WeSetup");
+      expect(l.say ?? "", l.id).not.toMatch(/WeSetup|ви\s+с\+?етап|с\+етап/i);
+    }
+    const line = narration.lines.find((l) => l.text.includes(SETAP));
+    expect(line, "фраза про журналы").toBeDefined();
+    expect(line?.say).toContain("сет+ап");
+  });
+
+  it("озвучка без латиницы, у слова через дефис ударение в каждой части", () => {
+    // Такого слова нет в словаре синтезатора: без «+» он читает его без ударения.
+    for (const l of narration.lines) {
+      const spoken = l.say ?? l.text;
+      expect(spoken, l.id).not.toMatch(/[A-Za-z]/);
+      for (const word of spoken.match(/[а-яё+]+(?:-[а-яё+]+)+/gi) ?? []) {
+        for (const part of word.split("-")) expect(part, `${l.id}: ${word}`).toContain("+");
+      }
+    }
+  });
+
+  it("листовка: WeSetup → «СЕТАП (wesetup.ru)», жирное на месте; лендинг не меняется", () => {
+    const text = setap(OVERVIEW_WHAT);
+    expect(text).not.toContain("WeSetup");
+    expect(text).toContain(`**${SETAP}** (${SETAP_SITE})`);
+    expect(richParts(text).filter((p) => p.bold).map((p) => p.text)).toContain(SETAP);
+    expect(OVERVIEW_WHAT).toContain("WeSetup");
+  });
+
+  it("на экране ролика и в листовке WeSetup нет — только в комментариях", () => {
+    for (const file of ["script/promo/video.html", "script/promo/leaflet.ts"]) {
+      const code = read(file)
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "");
+      expect(code, file).not.toContain("WeSetup");
+    }
+    const video = read("script/promo/video.html");
+    expect(video).toContain(`<b>${SETAP}</b>${SETAP_SITE}`);
+    expect(video).toContain(`'Интеграция с ${SETAP}', '${SETAP_SITE}'`);
+  });
+
+  it("ролик — в палитре лендинга: светлый фон, а не тёмный со свечением, как у WeSetup", () => {
+    const bg = read("script/promo/video.html").match(/--bg:\s*#([0-9a-f]{6})/i)?.[1];
+    expect(bg, "--bg в :root").toBeDefined();
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(bg!.slice(i, i + 2), 16) / 255);
+    expect(0.2126 * r + 0.7152 * g + 0.0722 * b).toBeGreaterThan(0.9);
   });
 });
 
