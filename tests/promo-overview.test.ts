@@ -12,13 +12,37 @@ import { PROMO_VIDEO } from "../client/src/public/promo-video.generated";
 import { PROMO_SHOTS } from "../client/src/public/promo-shots.generated";
 import { PROMO_LEAFLET } from "../client/src/public/promo-leaflet.generated";
 import { chapterAt, clock, pickVideoSrc } from "../client/src/public/landing/PromoVideo";
-import { OVERVIEW_ROLES, OVERVIEW_WHAT, OVERVIEW_WHO, OVERVIEW_WHY } from "../client/src/public/landing/overview-content";
+import {
+  OVERVIEW_PAIN,
+  OVERVIEW_ROLES,
+  OVERVIEW_TAGLINE,
+  OVERVIEW_WHAT,
+  OVERVIEW_WHO,
+  OVERVIEW_WHO_LEAD,
+  OVERVIEW_WHO_NOTE,
+  OVERVIEW_WHY,
+  plain,
+  richParts,
+} from "../client/src/public/landing/overview-content";
 import { promoVideoLd } from "../client/src/public/seo";
 import { render } from "../client/src/public/entry-server";
 
 const PUBLIC = path.join(__dirname, "../client/public");
 const fileOf = (url: string) => path.join(PUBLIC, url.split("?")[0]);
 const versionOf = (url: string) => new URL(url, "https://x").searchParams.get("v");
+/** Все тексты «Обзора» с разметкой **жирного**. */
+const RICH_TEXTS = [
+  OVERVIEW_PAIN,
+  OVERVIEW_WHAT,
+  OVERVIEW_WHO_LEAD,
+  OVERVIEW_WHO_NOTE,
+  ...OVERVIEW_WHY.map(([, text]) => text),
+  ...Object.values(OVERVIEW_ROLES).flatMap((r) => r.points),
+];
+/** Текст с **жирным** есть в HTML: обычные куски — как есть, жирные — в <strong>. */
+const expectRich = (html: string, text: string) => {
+  for (const p of richParts(text)) expect(html).toContain(p.bold ? `<strong>${p.text}</strong>` : p.text);
+};
 const sha10 = (...files: string[]) => {
   const h = createHash("sha256");
   for (const f of files) h.update(fs.readFileSync(f));
@@ -119,16 +143,26 @@ describe("лендинг", () => {
   it("SSR: блок «Обзор» с видео, листовкой и экранами обеих ролей", () => {
     const html = render("/", { featuredPosts: [], totalPosts: 0 }, "https://tasksflow.ru").appHtml.replace(/<!-- -->/g, "");
     expect(html).toContain('id="overview"');
-    expect(html).toContain(OVERVIEW_WHAT.slice(0, 40));
+    // Суть сервиса: «мониторинг производственных процессов» и боль руководителя.
+    expect(html).toContain(OVERVIEW_TAGLINE);
+    for (const p of richParts(OVERVIEW_PAIN)) expect(html).toContain(p.bold ? `<span class="text-primary">${p.text}</span>` : p.text);
+    expectRich(html, OVERVIEW_WHAT);
     // Ролик в разметке не указан: файл выбирается и качается только по клику.
     expect(html).not.toContain("tasksflow-overview.mp4");
     expect(html).not.toContain("tasksflow-overview-720.mp4");
     expect(html).toContain('preload="none"');
     expect(html).toContain(`src="${PROMO_VIDEO.posterWebp}"`);
     expect(html).toContain(`href="${PROMO_LEAFLET.pdf}"`);
-    for (const [title] of OVERVIEW_WHY) expect(html).toContain(title);
+    for (const [title, text] of OVERVIEW_WHY) {
+      expect(html).toContain(title);
+      expectRich(html, text);
+    }
     for (const w of OVERVIEW_WHO) expect(html).toContain(w);
-    for (const role of Object.values(OVERVIEW_ROLES)) for (const p of role.points) expect(html).toContain(p);
+    expectRich(html, OVERVIEW_WHO_LEAD);
+    expectRich(html, OVERVIEW_WHO_NOTE);
+    for (const role of Object.values(OVERVIEW_ROLES)) for (const p of role.points) expectRich(html, p);
+    // Звёздочки разметки до страницы не доходят.
+    expect(html).not.toContain("**");
     for (const shot of Object.values(PROMO_SHOTS)) {
       expect(html).toContain(`src="${shot.src}"`);
       expect(html).toContain(`srcSet="${shot.srcSet}"`);
@@ -147,5 +181,43 @@ describe("лендинг", () => {
     expect(ld.contentUrl).toBe(`https://tasksflow.ru${PROMO_VIDEO.src}`);
     expect(ld.thumbnailUrl).toBe(`https://tasksflow.ru${PROMO_VIDEO.poster}`);
     expect(ld.uploadDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(ld.name).toContain(OVERVIEW_TAGLINE.toLowerCase());
+    expect(ld.description).toBe(plain(OVERVIEW_WHAT));
+    expect(ld.description).not.toContain("*");
+  });
+});
+
+describe("тексты «Обзора»: разметка **жирного**", () => {
+  it("richParts делит текст на обычные и жирные куски, plain убирает звёздочки", () => {
+    expect(richParts("Сервис **сам напоминает** каждому")).toEqual([
+      { text: "Сервис ", bold: false },
+      { text: "сам напоминает", bold: true },
+      { text: " каждому", bold: false },
+    ]);
+    expect(richParts("**нет?**")).toEqual([{ text: "нет?", bold: true }]);
+    expect(plain("А с **WeSetup** — **журналы**")).toBe("А с WeSetup — журналы");
+  });
+
+  it("richParts не даёт тире начать строку, а «а», «с», «и» — повиснуть в её конце", () => {
+    const nb = "\u00A0";
+    expect(richParts("А с **WeSetup** — **журналы**")).toEqual([
+      { text: `А${nb}с${nb}`, bold: false },
+      { text: "WeSetup", bold: true },
+      { text: `${nb}— `, bold: false },
+      { text: "журналы", bold: true },
+    ]);
+    expect(richParts("**Руководитель — на компьютере**")[0].text).toBe(`Руководитель${nb}— на компьютере`);
+    expect(richParts("Снял фото, нажал «Готово» — и всё")[0].text).toBe(`Снял фото, нажал «Готово»${nb}— и${nb}всё`);
+    // Слова длиннее буквы и пробел после тире не трогаем.
+    expect(richParts("Видит только свои задачи")[0].text).toBe("Видит только свои задачи");
+  });
+
+  it("звёздочки парные, жирное есть и не пустое", () => {
+    for (const t of RICH_TEXTS) {
+      expect((t.match(/\*\*/g) ?? []).length % 2, t).toBe(0);
+      expect(t, t).not.toMatch(/\*\*\s*\*\*/);
+      expect(t.replace(/\*\*/g, ""), t).not.toContain("*");
+    }
+    expect(richParts(OVERVIEW_WHAT).some((p) => p.bold)).toBe(true);
   });
 });

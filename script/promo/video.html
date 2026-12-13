@@ -8,6 +8,11 @@
   JS выставляет каждый кадр по времени t (секунды), поэтому рендер покадровый
   и детерминированный (script/promo/video.mjs). Данные — window.setup(data):
   тайминги строк озвучки, сцены и рамки элементов со снимков (capture.mjs).
+
+  Сюжет — мониторинг производственных процессов: руководитель на компьютере
+  ставит задачи, сервис сам напоминает каждому, сотрудник с телефона
+  присылает фото (с датой и временем), руководитель проверяет и видит итоги,
+  а с WeSetup принятая задача сама попадает в журнал.
 -->
 <style>
 @font-face { font-family: "Onest"; font-weight: 500; src: url("../../node_modules/@fontsource/onest/files/onest-cyrillic-500-normal.woff2") format("woff2"); }
@@ -20,6 +25,9 @@
 @font-face { font-family: "Manrope"; font-weight: 700; src: url("../../node_modules/@fontsource/manrope/files/manrope-cyrillic-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Manrope"; font-weight: 500; src: url("../../node_modules/@fontsource/manrope/files/manrope-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
 @font-face { font-family: "Manrope"; font-weight: 700; src: url("../../node_modules/@fontsource/manrope/files/manrope-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+@font-face { font-family: "Manrope"; font-weight: 600; src: url("../../node_modules/@fontsource/manrope/files/manrope-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+@font-face { font-family: "Manrope"; font-weight: 800; src: url("../../node_modules/@fontsource/manrope/files/manrope-cyrillic-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 800; src: url("../../node_modules/@fontsource/manrope/files/manrope-latin-800-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
 
 :root {
   --indigo: #5566f6;
@@ -70,11 +78,6 @@ body { font-family: "Manrope", sans-serif; color: #fff; -webkit-font-smoothing: 
 .phone { left: 418px; top: 100px; width: 424px; height: 890px; padding: 12px; border-radius: 64px; background: linear-gradient(160deg, #31375a, #141829);
   box-shadow: 0 0 0 1px rgba(255,255,255,0.14) inset, 0 50px 120px -30px rgba(0,0,0,0.85), 0 0 120px -10px rgba(85,102,246,0.5); }
 .phone .screen { width: 400px; height: 866px; border-radius: 52px; overflow: hidden; position: relative; background: #f4f5f9; }
-/* Выноска премии рядом с телефоном */
-.callout { display: flex; align-items: center; gap: 16px; padding: 16px 24px 16px 16px; border-radius: 22px; background: #fff; color: #10142c; box-shadow: 0 24px 50px -18px rgba(0,0,0,0.6); }
-.callout .ico { width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(180deg, #fcd34d, #f59e0b); display: grid; place-items: center; color: #422006; font-weight: 800; font-size: 26px; }
-.callout small { display: block; font-size: 17px; font-weight: 600; color: #667; }
-.callout b { display: block; font-family: "Onest"; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
 
 /* Холст экрана: в размерах снимка (CSS px окна), масштабируется в экран. */
 .canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
@@ -88,7 +91,7 @@ body { font-family: "Manrope", sans-serif; color: #fff; -webkit-font-smoothing: 
 .tap .ring { width: 34px; height: 34px; left: -17px; top: -17px; border: 3px solid rgba(85,102,246,0.9); }
 .dim { position: absolute; inset: 0; background: rgba(9,12,30,0.45); }
 
-/* Уведомления на телефоне (как push/Telegram) */
+/* Уведомления (как push/Telegram): на телефоне и у ноутбука */
 .note { position: absolute; left: 12px; width: 366px; border-radius: 22px; padding: 14px 16px; background: rgba(250,250,255,0.96); color: #10142c;
   box-shadow: 0 20px 40px -14px rgba(0,0,0,0.45); font-size: 15px; line-height: 1.35; }
 .note .app { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #5b6180; margin-bottom: 6px; }
@@ -96,6 +99,38 @@ body { font-family: "Manrope", sans-serif; color: #fff; -webkit-font-smoothing: 
 .note .app .time { margin-left: auto; font-weight: 600; }
 .note b { display: block; font-size: 16px; margin-bottom: 2px; }
 .note .tg { color: #229ed9; }
+.note.big { width: 470px; padding: 20px 24px; border-radius: 26px; font-size: 21px; }
+.note.big .app { font-size: 17px; margin-bottom: 8px; }
+.note.big .app svg { width: 26px; height: 26px; }
+.note.big b { font-size: 24px; margin-bottom: 4px; }
+
+/* Фото с отметкой даты и времени — крупно поверх экрана телефона */
+.photo { position: absolute; left: 22px; top: 190px; width: 356px; border-radius: 22px; padding: 10px; background: #fff; box-shadow: 0 30px 60px -18px rgba(0,0,0,0.55); }
+.photo .pic { position: relative; height: 268px; border-radius: 14px; overflow: hidden; background: linear-gradient(160deg, #b9c3ff 0%, #6d73e8 70%, #4b50c4 100%); }
+.photo .pic i { position: absolute; display: block; }
+.photo .pic .r { left: 40px; top: 70px; width: 210px; height: 120px; border-radius: 10px; background: rgba(30,34,90,0.45); }
+.photo .pic .c { left: 200px; top: 42px; width: 90px; height: 90px; border-radius: 50%; background: rgba(255,255,255,0.45); }
+.photo .pic .shelf { left: 0; right: 0; bottom: 0; height: 46px; background: rgba(20,24,70,0.55); }
+.photo .stamp { position: absolute; right: 12px; bottom: 12px; padding: 6px 11px; border-radius: 8px; background: rgba(0,0,0,0.6); color: #fff; font-size: 17px; font-weight: 700; letter-spacing: 0.01em; }
+.photo .cap2 { display: flex; align-items: center; gap: 8px; padding: 12px 6px 4px; font-size: 17px; font-weight: 700; color: #10142c; }
+.photo .cap2 svg { width: 22px; height: 22px; color: #16a34a; }
+
+/* ---------- Журнал (WeSetup) ---------- */
+.journal { left: 110px; top: 262px; width: 1110px; border-radius: 28px; background: #fff; color: #10142c; padding: 30px 34px 24px; box-shadow: 0 50px 120px -30px rgba(0,0,0,0.8), 0 0 120px -20px rgba(52,211,153,0.35); }
+.jh { display: flex; align-items: center; gap: 18px; margin-bottom: 22px; }
+.jico { width: 60px; height: 60px; border-radius: 18px; background: #10b981; color: #fff; display: grid; place-items: center; }
+.jico svg { width: 32px; height: 32px; }
+.jh b { display: block; font-family: "Onest"; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.jh small { display: block; font-size: 19px; font-weight: 600; color: #6b7090; margin-top: 2px; }
+.jtag { margin-left: auto; padding: 8px 16px; border-radius: 999px; background: #ecfdf5; color: #047857; font-weight: 800; font-size: 18px; }
+.jt { border: 1px solid #e3e6ef; border-radius: 18px; overflow: hidden; }
+.jr { position: relative; display: grid; grid-template-columns: 96px 86px 1fr 196px 150px; align-items: center; height: 70px; padding: 0 22px; border-top: 1px solid #eceef5; font-size: 20px; font-weight: 600; color: #33385a; }
+.jr.head { height: 56px; border-top: 0; background: #f6f7fb; font-size: 16px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #6b7090; }
+.jr .ok { color: #15803d; font-weight: 800; }
+.jr.new { padding: 0; }
+.jr.new .fill { position: absolute; inset: 0; display: grid; grid-template-columns: 96px 86px 1fr 196px 150px; align-items: center; padding: 0 22px; background: #f0fdf4; color: #10142c; overflow: hidden; }
+.jr.new .ring { position: absolute; inset: 4px; border-radius: 14px; border: 3px solid var(--green); box-shadow: 0 0 0 6px rgba(52,211,153,0.2); }
+.jr.new .badge { position: absolute; right: 18px; top: -18px; padding: 4px 12px; border-radius: 999px; background: var(--green); color: #052e1c; font-size: 15px; font-weight: 800; }
 
 /* ---------- Правая колонка: шаги главы ---------- */
 .side { left: 1290px; top: 300px; width: 540px; }
@@ -125,7 +160,10 @@ body { font-family: "Manrope", sans-serif; color: #fff; -webkit-font-smoothing: 
 .big-brand .flow { color: var(--indigo-2); }
 .title { font-family: "Onest"; font-weight: 700; font-size: 56px; letter-spacing: -0.02em; line-height: 1.15; }
 .title em { font-style: normal; color: var(--indigo-2); }
+.title em.warn { color: var(--amber); }
 .lead { font-size: 30px; font-weight: 500; color: rgba(255,255,255,0.72); }
+.tagline { display: inline-block; padding: 12px 28px; border-radius: 999px; background: rgba(124,140,255,0.16); border: 1px solid rgba(124,140,255,0.4);
+  font-size: 26px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #dfe3ff; }
 .pills { display: inline-flex; gap: 14px; }
 .pill { display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 22px; border-radius: 999px; font-size: 22px; font-weight: 700; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); }
 .pill svg { width: 22px; height: 22px; color: var(--green); }
@@ -133,12 +171,6 @@ body { font-family: "Manrope", sans-serif; color: #fff; -webkit-font-smoothing: 
 .contact .url { font-family: "Onest"; font-weight: 800; font-size: 64px; letter-spacing: -0.02em; }
 .contact .row { margin-top: 10px; font-size: 24px; color: rgba(255,255,255,0.75); font-weight: 600; }
 .contact .row b { color: #fff; }
-.card { position: absolute; border-radius: 20px; background: #fff; color: #10142c; box-shadow: 0 30px 60px -20px rgba(0,0,0,0.6); }
-.csv { width: 300px; padding: 18px 20px; display: flex; gap: 16px; align-items: center; font-size: 18px; font-weight: 700; }
-.csv .file { width: 52px; height: 60px; border-radius: 10px; background: #16a34a; color: #fff; display: grid; place-items: center; font-size: 15px; font-weight: 800; }
-.csv small { display: block; font-size: 15px; font-weight: 600; color: #667; margin-top: 2px; }
-.coin { position: absolute; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px; background: linear-gradient(180deg, #fcd34d, #f59e0b);
-  color: #422006; font-weight: 800; font-size: 20px; box-shadow: 0 10px 24px -8px rgba(245,158,11,0.8); }
 </style>
 </head>
 <body>
@@ -158,18 +190,40 @@ body { font-family: "Manrope", sans-serif; color: #fff; -webkit-font-smoothing: 
   <div class="laptop abs" id="laptop"><div class="lid"><div class="screen" id="laptopScreen"><div class="canvas" id="laptopCanvas"></div></div></div><div class="base"></div></div>
   <div class="phone abs" id="phone"><div class="screen" id="phoneScreen"><div class="canvas" id="phoneCanvas"></div></div></div>
 
+  <!-- Итоги дня руководителю — у ноутбука в «Контроле» -->
+  <div class="note big abs" id="digest" style="left:690px;top:610px">
+    <div class="app"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#5566f6"/><path d="m11.5 16.5 3 3 6-7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TasksFlow</span><span class="time">20:30</span></div>
+    <b>Итоги дня · 14 декабря</b>Сделано 9 из 10 · 90% · не сделано: 1
+  </div>
+
+  <!-- Журнал WeSetup: принятая задача становится записью -->
+  <div class="journal abs" id="journal">
+    <div class="jh">
+      <span class="jico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="m9 9.5 2 2 4-4"/></svg></span>
+      <span><b>Журнал: сроки годности продуктов</b><small>Кофейня «Демо» · декабрь 2026</small></span>
+      <span class="jtag">WeSetup</span>
+    </div>
+    <div class="jt">
+      <div class="jr head"><span>Дата</span><span>Время</span><span>Что сделано</span><span>Кто</span><span>Отметка</span></div>
+      <div class="jr"><span>11.12</span><span>15:20</span><span>Проверить сроки годности в холодильнике</span><span>Илья Кузнецов</span><span class="ok">✓ Принято</span></div>
+      <div class="jr"><span>12.12</span><span>15:05</span><span>Проверить сроки годности в холодильнике</span><span>Ольга Смирнова</span><span class="ok">✓ Принято</span></div>
+      <div class="jr"><span>13.12</span><span>15:31</span><span>Проверить сроки годности в холодильнике</span><span>Илья Кузнецов</span><span class="ok">✓ Принято</span></div>
+      <div class="jr new" id="jNew"><div class="fill" id="jFill"><span>14.12</span><span>15:42</span><span>Проверить сроки годности в холодильнике</span><span>Илья Кузнецов</span><span class="ok">✓ Принято</span></div><div class="ring" id="jRing"></div><span class="badge" id="jBadge">Новая запись</span></div>
+    </div>
+  </div>
+
   <div class="side abs" id="side">
     <div class="side-title"><span class="ico" id="sideIco"></span><span id="sideTitle"></span></div>
     <ol class="steps" id="steps"></ol>
   </div>
 
-  <div class="abs center" id="intro" style="top:300px">
+  <div class="abs center" id="intro" style="top:250px">
     <div class="big-brand" id="introBrand">
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5566f6"/><path d="M8 12V9.5A1.5 1.5 0 0 1 9.5 8H12M20 8h2.5A1.5 1.5 0 0 1 24 9.5V12M24 20v2.5a1.5 1.5 0 0 1-1.5 1.5H20M12 24H9.5A1.5 1.5 0 0 1 8 22.5V20" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path id="introCheck" d="m11.5 16.5 3 3 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="16" stroke-dashoffset="16"/></svg>
       <span>Tasks<span class="flow">Flow</span></span>
     </div>
-    <div class="title" id="introTitle" style="margin-top:44px">Задачи, <em>фотоотчёты</em> и премии для команды</div>
-    <div class="lead" id="introLead" style="margin-top:22px">Как это работает: у руководителя и у сотрудника</div>
+    <div class="title" id="introTitle" style="margin-top:44px">Сотрудники говорят «всё сделано»,<br>а&nbsp;проверишь&nbsp;— <em class="warn">нет?</em></div>
+    <div id="introLead" style="margin-top:34px"><span class="tagline">Мониторинг производственных процессов</span></div>
   </div>
 
   <div class="abs center" id="outro" style="top:170px">
@@ -190,7 +244,6 @@ body { font-family: "Manrope", sans-serif; color: #fff; -webkit-font-smoothing: 
     </div></div>
   </div>
 
-  <div class="callout abs" id="callout" style="left:872px;top:118px"><span class="ico">₽</span><span><small>Премии Анны</small><b id="calloutNum">1400 ₽</b></span></div>
   <div class="cap abs" id="cap"></div>
 </div>
 
@@ -209,8 +262,12 @@ const $ = (id) => document.getElementById(id);
 const ICONS = {
   admin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+  journal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="m9 9.5 2 2 4-4"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
 };
+const LOGO = '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#5566f6"/><path d="m11.5 16.5 3 3 6-7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const TG = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#229ed9"/><path d="M5.5 11.7 17 7.2c.5-.2 1 .1.8.9l-2 9.3c-.1.6-.6.8-1.1.5l-3-2.2-1.5 1.4c-.2.2-.4.3-.7.3l.2-3.1 5.6-5.1c.3-.2-.1-.4-.4-.2l-6.9 4.4-3-.9c-.6-.2-.6-.6.1-.8Z" fill="#fff"/></svg>';
 
 let D; // данные из video.mjs
 const L = {}; // строки озвучки по id: {start, end}
@@ -229,41 +286,37 @@ function box(shot, keys, pad = 8) {
 }
 
 // ---------- Сценарий: что на экране в каждой сцене ----------
+// device — laptop (руководитель на компьютере), phone (сотрудник) или none;
 // screens — смена снимков; reveal — кусок другого снимка поверх (вписывание
-// текста «шторкой» или замена цифры); zoom — приближение к точке снимка;
-// hl — подсветка; tap — касание; steps — пункты справа с моментом включения.
+// текста «шторкой»); zoom — приближение к точке снимка; hl — подсветка;
+// tap — касание; steps — пункты справа с моментом включения.
 function buildScript() {
   const sc = {};
   sc.task = {
-    device: 'laptop', side: ['admin', 'Кабинет руководителя'],
+    device: 'laptop', side: ['admin', 'Руководитель — на компьютере'],
     screens: [['admin-new-empty', S.task.start - 1]],
     reveal: [
-      { img: 'admin-new-filled', box: box('admin-new-filled', 'title', 0), from: T('task-1', 0.12), to: T('task-1', 0.38), wipe: true },
-      { img: 'admin-new-filled', box: box('admin-new-filled', 'worker', 0), from: T('task-1', 0.45), to: T('task-1', 0.52) },
-      { img: 'admin-new-filled', box: box('admin-new-filled', 'due', 0), from: T('task-1', 0.72), to: T('task-1', 0.79) },
+      { img: 'admin-new-filled', box: box('admin-new-filled', 'title', 0), from: T('task-1', 0.14), to: T('task-1', 0.4), wipe: true },
+      { img: 'admin-new-filled', box: box('admin-new-filled', 'worker', 0), from: T('task-1', 0.55), to: T('task-1', 0.62) },
+      { img: 'admin-new-filled', box: box('admin-new-filled', 'due', 0), from: T('task-1', 0.8), to: T('task-1', 0.87) },
     ],
-    zoom: [[S.task.start, 1, 720, 450], [T('task-1', 0.06), 1.42, 765, 470], [T('task-2', 0), 1.42, 765, 470], [T('task-2', 0.25), 1.42, 765, 600], [S.task.end - 0.2, 1.42, 765, 600]],
+    zoom: [[S.task.start, 1, 720, 450], [T('task-1', 0.06), 1.42, 765, 470], [S.task.end - 0.2, 1.42, 765, 470]],
     hl: [
-      [box('admin-new-filled', 'title'), T('task-1', 0.08), T('task-1', 0.44)],
-      [box('admin-new-filled', 'worker'), T('task-1', 0.42), T('task-1', 0.7)],
-      [box('admin-new-filled', 'due'), T('task-1', 0.68), T('task-1', 1) + 0.25],
-      [box('admin-new-filled', 'photo'), T('task-2', 0), T('task-2', 0.34)],
-      [box('admin-new-filled', 'more'), T('task-2', 0.32), T('task-2', 0.64)],
-      [box('admin-new-filled', 'bonus'), T('task-2', 0.62), S.task.end],
+      [box('admin-new-filled', 'title'), T('task-1', 0.1), T('task-1', 0.5)],
+      [box('admin-new-filled', 'worker'), T('task-1', 0.5), T('task-1', 0.78)],
+      [box('admin-new-filled', 'due'), T('task-1', 0.76), S.task.end],
     ],
-    tap: [[box('admin-new-filled', 'worker', 0), T('task-1', 0.43)], [box('admin-new-filled', 'due', 0), T('task-1', 0.69)]],
+    tap: [[box('admin-new-filled', 'worker', 0), T('task-1', 0.53)], [box('admin-new-filled', 'due', 0), T('task-1', 0.78)]],
     steps: [
-      ['Что сделать', T('task-1', 0.1)],
-      ['Кому', T('task-1', 0.44)],
-      ['Срок', T('task-1', 0.7)],
-      ['Фото-пример и чек-лист', T('task-2', 0.02), 'фото — у каждой копии'],
-      ['Премия за выполнение', T('task-2', 0.64)],
+      ['Что сделать', T('task-1', 0.42)],
+      ['Кому', T('task-1', 0.55)],
+      ['К какому сроку', T('task-1', 0.8)],
     ],
   };
   sc.repeat = {
-    device: 'laptop', side: ['admin', 'Кабинет руководителя'],
+    device: 'laptop', side: ['admin', 'Руководитель — на компьютере'],
     screens: [['admin-new-filled', S.repeat.start - 1], ['admin-new-recurring', S.repeat.start + 0.55]],
-    zoom: [[S.repeat.start, 1.42, 765, 600], [S.repeat.start + 0.45, 1.42, 765, 420], [T('repeat-1', 0.55), 1.42, 765, 500], [S.repeat.end, 1.42, 765, 540]],
+    zoom: [[S.repeat.start, 1.42, 765, 470], [S.repeat.start + 0.45, 1.42, 765, 420], [T('repeat-1', 0.55), 1.42, 765, 500], [S.repeat.end, 1.42, 765, 540]],
     hl: [
       [box('admin-new-recurring', 'tab'), S.repeat.start + 0.15, T('repeat-1', 0.3)],
       [box('admin-new-recurring', 'schedule', 14), T('repeat-1', 0.28), T('repeat-1', 0.8)],
@@ -271,114 +324,101 @@ function buildScript() {
     ],
     tap: [[box('admin-new-recurring', 'tab', 0), S.repeat.start + 0.4]],
     steps: [
-      ['Каждый день или по дням недели', T('repeat-1', 0.3)],
-      ['Напоминание в своё время', T('repeat-1', 0.62)],
-      ['Свой вопрос: «Кто заполняет?»', T('repeat-1', 0.8)],
+      ['Повторяются сами', T('repeat-1', 0.2)],
+      ['Каждый день или по дням недели', T('repeat-1', 0.55)],
+      ['Свой вопрос: «Кто заполняет?»', T('repeat-1', 0.82)],
+    ],
+  };
+  sc.notify = {
+    device: 'phone', side: ['bell', 'Сервис напоминает сам'],
+    screens: [['worker-tasks', S.notify.start - 1]],
+    notes: [
+      { at: T('notify-2', 0.02), top: 56, app: 'TasksFlow', time: '08:30', title: 'Доброе утро, Анна!', body: 'Задач на сегодня: 2. Выложить витрину и проверить ценники · Почистить кофемашину и капучинатор' },
+      { at: T('notify-2', 0.36), top: 206, app: 'TasksFlow', time: '11:00', title: 'Напоминание · 11:00', body: 'Почистить кофемашину и капучинатор' },
+      { at: T('notify-2', 0.7), top: 318, app: 'Telegram', time: '16:30', tg: true, title: '⏰ Перед уходом проверьте невыполненные задачи: 1', body: 'Почистить кофемашину и капучинатор' },
+    ],
+    steps: [
+      ['Каждому — что и когда', T('notify-1', 0.45)],
+      ['Утром — список на день', T('notify-2', 0.04)],
+      ['В нужное время — напоминание', T('notify-2', 0.38)],
+      ['Вечером — что осталось', T('notify-2', 0.72)],
+      ['Telegram или push', T('notify-3', 0.15)],
     ],
   };
   sc.worker = {
-    device: 'phone', side: ['phone', 'Телефон сотрудника'],
+    device: 'phone', side: ['phone', 'Сотрудник — с телефона'],
     screens: [
       ['worker-tasks', S.worker.start - 1],
-      ['worker-task', T('worker-2', 0.02)],
-      ['worker-task-photo', T('worker-2', 0.42)],
-      ['worker-done-toast', T('worker-2', 0.86)],
-      ['worker-login', T('worker-3', 0)],
+      ['worker-task', T('worker-2', 0.0)],
+      ['worker-task-photo', T('worker-2', 0.27)],
+      ['worker-done-toast', T('worker-2', 0.53)],
     ],
     hl: [
-      [box('worker-tasks', 'start', 64), T('worker-1', 0.25), T('worker-1', 0.62), 22],
-      [box('worker-tasks', ['first', 'second'], 14), T('worker-1', 0.6), T('worker-2', 0)],
-      [box('worker-task-photo', 'done', 4), T('worker-2', 0.6), T('worker-2', 0.86), 18],
+      [box('worker-tasks', 'start', 64), T('worker-1', 0.3), T('worker-1', 0.7), 22],
+      [box('worker-tasks', ['first', 'second'], 14), T('worker-1', 0.62), T('worker-2', 0)],
+      [box('worker-task-photo', 'done', 4), T('worker-2', 0.36), T('worker-2', 0.52), 18],
     ],
     tap: [
       [box('worker-tasks', 'first', 0), T('worker-2', 0) - 0.2],
-      [box('worker-task', 'photo', 0), T('worker-2', 0.3)],
-      [box('worker-task-photo', 'done', 0), T('worker-2', 0.78)],
+      [box('worker-task', 'photo', 0), T('worker-2', 0.19)],
+      [box('worker-task-photo', 'done', 0), T('worker-2', 0.47)],
     ],
+    // Крупно: снимок с отметкой даты и времени (как ставит photo-prep.ts).
+    photo: { at: T('worker-2', 0.6), stamp: '14.12.2026 11:02 · Кофейня «Демо»' },
     steps: [
-      ['Только свои задачи на сегодня', T('worker-1', 0.3)],
-      ['Фото результата', T('worker-2', 0.28)],
-      ['«Готово» — одним касанием', T('worker-2', 0.78)],
-      ['Вход по PIN или QR', T('worker-3', 0.05), 'без паролей и обучения'],
-    ],
-  };
-  sc.bonus = {
-    device: 'phone', side: ['phone', 'Телефон сотрудника'],
-    screens: [['worker-done', S.bonus.start - 1]],
-    reveal: [{ img: 'worker-tasks', box: box('worker-tasks', 'balance', 4), from: S.bonus.start - 1, to: T('bonus-1', 0.42), hold: true }],
-    coin: { from: [210, 330], to: box('worker-done', 'balance', 0), a: T('bonus-1', 0.12), b: T('bonus-1', 0.44) },
-    hl: [[box('worker-done', 'balance', 10), T('bonus-1', 0.5), S.bonus.end - 0.1, 16]],
-    steps: [
-      ['Сумма видна у задачи', T('bonus-1', 0.1)],
-      ['Баланс — в шапке', T('bonus-1', 0.48), '1400 ₽ → 1500 ₽'],
-      ['С проверкой — после «Принять»', T('bonus-1', 0.82)],
+      ['Только свои задачи', T('worker-1', 0.45)],
+      ['Снял фото', T('worker-2', 0.2)],
+      ['Нажал «Готово»', T('worker-2', 0.47)],
+      ['На фото — дата и время', T('worker-2', 0.66)],
     ],
   };
   sc.verify = {
-    device: 'laptop', side: ['admin', 'Кабинет руководителя'],
+    device: 'laptop', side: ['admin', 'Руководитель — на компьютере'],
     screens: [['admin-verify', S.verify.start - 1], ['admin-verify-done', T('verify-2', 1) + 0.45]],
     zoom: [[S.verify.start, 1, 720, 450], [T('verify-1', 0.12), 1.25, 835, 430], [S.verify.end, 1.25, 835, 430]],
     hl: [
-      [box('admin-verify', 'etalon', 6), T('verify-1', 0.4), T('verify-1', 1) + 0.15],
-      [box('admin-verify', 'fact', 6), T('verify-1', 0.58), T('verify-1', 1) + 0.15],
+      [box('admin-verify', 'etalon', 6), T('verify-1', 0.45), T('verify-1', 1) + 0.15],
+      [box('admin-verify', 'fact', 6), T('verify-1', 0.62), T('verify-1', 1) + 0.15],
       [box('admin-verify', 'accept', 4), T('verify-2', 0), T('verify-2', 0.5)],
       [box('admin-verify', 'reject', 4), T('verify-2', 0.48), T('verify-2', 1)],
     ],
     tap: [[box('admin-verify', 'accept', 0), T('verify-2', 1) + 0.15]],
     steps: [
-      ['Эталон и фото рядом', T('verify-1', 0.4)],
-      ['Принять — премия начислится', T('verify-2', 0.02)],
-      ['Вернуть с причиной', T('verify-2', 0.5)],
+      ['Эталон и фото рядом', T('verify-1', 0.45)],
+      ['Принять', T('verify-2', 0.08)],
+      ['Вернуть с причиной', T('verify-2', 0.55)],
     ],
   };
   sc.control = {
-    device: 'laptop', side: ['admin', 'Кабинет руководителя'],
+    device: 'laptop', side: ['admin', 'Руководитель — на компьютере'],
     screens: [['admin-tasks', S.control.start - 1]],
-    zoom: [[S.control.start, 1, 720, 450], [T('control-1', 0.08), 1.27, 852, 360], [T('control-1', 0.5), 1.27, 852, 360], [T('control-1', 0.66), 1.27, 852, 760], [S.control.end, 1.27, 852, 760]],
+    zoom: [[S.control.start, 1, 720, 450], [T('control-1', 0.06), 1.27, 852, 360], [T('control-1', 0.45), 1.27, 852, 360], [T('control-1', 0.62), 1.27, 852, 760], [T('control-2', 0), 1.27, 852, 760], [T('control-2', 0.35), 1, 720, 450], [S.control.end, 1, 720, 450]],
     hl: [
-      [box('admin-tasks', ['date', 'done'], 18), T('control-1', 0.12), T('control-1', 0.56)],
-      [box('admin-tasks', ['first', 'last'], 16), T('control-1', 0.64), S.control.end],
+      [box('admin-tasks', ['date', 'done'], 18), T('control-1', 0.1), T('control-1', 0.52)],
+      [box('admin-tasks', ['first', 'last'], 16), T('control-1', 0.6), T('control-2', 0.15)],
     ],
+    digest: { at: T('control-2', 0.2) },
     steps: [
-      ['Прогресс за день', T('control-1', 0.12)],
-      ['Кто отстаёт', T('control-1', 0.64)],
-      ['Что ждёт проверки', T('control-1', 0.9)],
+      ['Прогресс за день', T('control-1', 0.1)],
+      ['Кто сделал, а кто нет', T('control-1', 0.6)],
+      ['Итоги дня — сами', T('control-2', 0.3), 'в Telegram и push'],
     ],
   };
-  sc.reports = {
-    device: 'laptop', side: ['admin', 'Кабинет руководителя'],
-    screens: [['admin-reports', S.reports.start - 1]],
-    zoom: [[S.reports.start, 1, 720, 450], [T('reports-1', 0.08), 1.27, 852, 420], [S.reports.end, 1.27, 852, 470]],
-    hl: [
-      [box('admin-reports', 'first', 14), T('reports-1', 0.1), T('reports-1', 0.52)],
-      [box('admin-reports', 'thumb', 6), T('reports-1', 0.5), T('reports-1', 1) + 0.2],
-    ],
-    csv: { a: T('reports-2', 0) - 0.1, b: S.reports.end },
+  sc.journal = {
+    device: 'none', side: ['journal', 'Журналы с WeSetup'],
+    screens: [],
+    row: { a: T('journal-1', 0.5), b: T('journal-1', 0.82) },
     steps: [
-      ['По дням и людям', T('reports-1', 0.1)],
-      ['С фото и временем', T('reports-1', 0.5)],
-      ['Выгрузка в таблицу', T('reports-2', 0.05), 'CSV для Excel'],
-    ],
-  };
-  sc.notify = {
-    device: 'phone', side: ['phone', 'Телефон сотрудника'],
-    screens: [['worker-tasks', S.notify.start - 1]],
-    notes: [
-      { at: T('notify-1', 0.02), top: 64, app: 'TasksFlow', time: '08:30', title: 'Доброе утро, Анна!', body: 'Задач на сегодня: 3. Открыть смену, Выложить витрину и ещё 1' },
-      { at: T('notify-1', 0.42), top: 190, app: 'TasksFlow', time: '20:00', title: 'Перед уходом: не сделано задач — 1', body: 'Почистить кофемашину и капучинатор' },
-      { at: T('notify-1', 0.72), top: 316, app: 'Telegram', time: '20:00', tg: true, title: '⏰ Перед уходом проверьте задачи: 1', body: '☐ Почистить кофемашину и капучинатор' },
-    ],
-    steps: [
-      ['Утренняя сводка', T('notify-1', 0.04)],
-      ['Вечером — что осталось', T('notify-1', 0.42)],
-      ['Telegram и push', T('notify-1', 0.72)],
+      ['Задача принята', T('journal-1', 0.3)],
+      ['Запись в журнале — сама', T('journal-1', 0.62)],
+      ['Без бумаги и переписывания', T('journal-2', 0.1)],
     ],
   };
   return sc;
 }
 
 let SC; // сценарий по сценам
-const CH = ['task', 'repeat', 'worker', 'bonus', 'verify', 'control', 'reports', 'notify'];
+const CH = ['task', 'repeat', 'notify', 'worker', 'verify', 'control', 'journal'];
 const imgs = { laptop: {}, phone: {} };
 const layers = { laptop: {}, phone: {} };
 
@@ -429,25 +469,19 @@ function setup(data) {
     layers[dev].tap.innerHTML = '<i class="ring"></i><i class="dot"></i>';
     layers[dev].vp = vp;
   }
-  // Монетка премии и файл отчёта
-  layers.phone.coin = document.createElement('div');
-  layers.phone.coin.className = 'coin';
-  layers.phone.coin.textContent = '+100 ₽';
-  $('phoneCanvas').appendChild(layers.phone.coin);
+  // Уведомления и фото — поверх экрана телефона (вне холста: не масштабируются).
   layers.phone.notes = SC.notify.notes.map((n) => {
     const el = document.createElement('div');
     el.className = 'note';
-    el.innerHTML = `<div class="app">${n.tg
-      ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#229ed9"/><path d="M5.5 11.7 17 7.2c.5-.2 1 .1.8.9l-2 9.3c-.1.6-.6.8-1.1.5l-3-2.2-1.5 1.4c-.2.2-.4.3-.7.3l.2-3.1 5.6-5.1c.3-.2-.1-.4-.4-.2l-6.9 4.4-3-.9c-.6-.2-.6-.6.1-.8Z" fill="#fff"/></svg>'
-      : '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#5566f6"/><path d="m11.5 16.5 3 3 6-7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'}<span${n.tg ? ' class="tg"' : ''}>${n.app}</span><span class="time">${n.time}</span></div><b>${n.title}</b>${n.body}`;
+    el.innerHTML = `<div class="app">${n.tg ? TG : LOGO}<span${n.tg ? ' class="tg"' : ''}>${n.app}</span><span class="time">${n.time}</span></div><b>${n.title}</b>${n.body}`;
     $('phoneScreen').appendChild(el);
     return el;
   });
-  const csv = document.createElement('div');
-  csv.className = 'card csv';
-  csv.innerHTML = '<span class="file">CSV</span><span>Отчёт за неделю<small>tasksflow-otchet.csv · Excel</small></span>';
-  $('stage').appendChild(csv);
-  layers.csv = csv;
+  const photo = document.createElement('div');
+  photo.className = 'photo';
+  photo.innerHTML = `<div class="pic"><i class="r"></i><i class="c"></i><i class="shelf"></i><span class="stamp">${SC.worker.photo.stamp}</span></div><div class="cap2">${ICONS.check}Фото отправлено</div>`;
+  $('phoneScreen').appendChild(photo);
+  layers.phone.photo = photo;
   // Субтитры: слова отдельными span — подсвечиваются по мере речи.
   for (const l of D.lines) {
     const words = l.text.split(' ');
@@ -492,9 +526,26 @@ function screenTransform(dev, t, s) {
   return `translate(${tx}px, ${ty}px) scale(${sc})`;
 }
 
+/** Видимость блока в сериях сцен: вход снизу, уход вверх (как у устройств). */
+function presence(ids, t) {
+  let vis = 0, dy = 0;
+  for (const id of ids) {
+    const prev = CH[CH.indexOf(id) - 1];
+    const next = CH[CH.indexOf(id) + 1];
+    const enter = !prev || !ids.includes(prev);
+    const leave = !next || !ids.includes(next);
+    const a = S[id].start, b = S[id].end;
+    if (t < a - 0.01 || t > b + 0.01) continue;
+    const kin = enter ? easeOut(seg(t, a, a + 0.7)) : 1;
+    const kout = leave ? 1 - easeIn(seg(t, b - 0.45, b)) : 1;
+    vis = Math.min(kin, kout);
+    dy = (1 - kin) * 90 + (1 - kout) * -40;
+  }
+  return { vis, dy };
+}
+
 function renderDevice(dev, t) {
   // Сцена этого устройства: текущая, а между сценами — ближайшая своя.
-  const cur = sceneAt(t);
   const own = CH.filter((id) => SC[id].device === dev);
   let sid = own.find((id) => t >= S[id].start - 0.6 && t < S[id].end + 0.6);
   if (!sid) sid = own.find((id) => S[id].start > t) || own[own.length - 1];
@@ -502,22 +553,7 @@ function renderDevice(dev, t) {
   const L2 = layers[dev];
   // Появление и уход устройства
   const el = $(dev);
-  const runs = [];
-  for (const id of own) {
-    const prev = CH[CH.indexOf(id) - 1];
-    const next = CH[CH.indexOf(id) + 1];
-    const enter = !prev || SC[prev].device !== dev;
-    const leave = !next || SC[next].device !== dev;
-    runs.push({ a: S[id].start, b: S[id].end, enter, leave });
-  }
-  let vis = 0, dy = 0;
-  for (const r of runs) {
-    if (t < r.a - 0.01 || t > r.b + 0.01) continue;
-    const kin = r.enter ? easeOut(seg(t, r.a, r.a + 0.7)) : 1;
-    const kout = r.leave ? 1 - easeIn(seg(t, r.b - 0.45, r.b)) : 1;
-    vis = Math.min(kin, kout);
-    dy = (1 - kin) * 90 + (1 - kout) * -40;
-  }
+  const { vis, dy } = presence(own, t);
   el.style.opacity = vis;
   el.style.transform = `translateY(${dy}px) scale(${0.96 + 0.04 * vis})`;
   el.style.visibility = vis > 0.001 ? 'visible' : 'hidden';
@@ -547,11 +583,7 @@ function renderDevice(dev, t) {
     clip.style.height = rv.box.h + 'px';
     img.style.left = -rv.box.x + 'px';
     img.style.top = -rv.box.y + 'px';
-    if (rv.hold) {
-      // Старое значение поверх нового до момента to.
-      clip.style.width = rv.box.w + 'px';
-      clip.style.opacity = 1 - easeOut(seg(t, rv.to, rv.to + 0.25));
-    } else if (rv.wipe) {
+    if (rv.wipe) {
       clip.style.width = rv.box.w * seg(t, rv.from, rv.to) + 'px';
       clip.style.opacity = 1;
     } else {
@@ -581,7 +613,6 @@ function renderDevice(dev, t) {
   const tap = (s.tap || []).find(([, at]) => t > at - 0.25 && t < at + 0.55);
   if (tap) {
     const [b, at] = tap;
-    const k = seg(t, at - 0.25, at + 0.55);
     L2.tap.style.display = 'block';
     L2.tap.style.zIndex = 70;
     L2.tap.style.left = b.cx + 'px';
@@ -598,38 +629,27 @@ function renderDevice(dev, t) {
     L2.tap.style.display = 'none';
   }
 
-  // Затемнение под уведомлениями
+  // Затемнение под уведомлениями и фото; уходит к концу своей сцены.
   L2.dim.style.zIndex = 40;
-  L2.dim.style.opacity = sid === 'notify' ? 0.9 * easeOut(seg(t, S.notify.start, S.notify.start + 0.6)) : 0;
+  const nOut = 1 - seg(t, S.notify.end - 0.4, S.notify.end);
+  const ph = SC.worker.photo;
+  const kPhoto = sid === 'worker' ? easeOut(seg(t, ph.at, ph.at + 0.45)) : 0;
+  L2.dim.style.opacity = sid === 'notify' ? 0.9 * easeOut(seg(t, S.notify.start, S.notify.start + 0.6)) * nOut : 0.9 * kPhoto;
 
   if (dev === 'phone') {
-    const c = SC.bonus.coin;
-    const k = seg(t, c.a, c.b);
-    const coin = L2.coin;
-    if (sid === 'bonus' && t > c.a && t < c.b + 0.25) {
-      const e = easeInOut(k);
-      const x = lerp(c.from[0], c.to.cx, e) - 44;
-      const y = lerp(c.from[1], c.to.cy, e) - 20 - Math.sin(Math.PI * e) * 120;
-      coin.style.display = 'inline-flex';
-      coin.style.zIndex = 80;
-      coin.style.left = x + 'px';
-      coin.style.top = y + 'px';
-      coin.style.opacity = Math.min(easeOut(seg(t, c.a, c.a + 0.2)), 1 - seg(t, c.b, c.b + 0.25));
-      coin.style.transform = `scale(${lerp(1.3, 0.6, e)})`;
-    } else {
-      coin.style.display = 'none';
-    }
     SC.notify.notes.forEach((n, i) => {
       const el2 = L2.notes[i];
-      const k2 = sid === 'notify' ? easeOut(seg(t, n.at, n.at + 0.5)) : 0;
+      const k2 = sid === 'notify' ? easeOut(seg(t, n.at, n.at + 0.5)) * nOut : 0;
       el2.style.zIndex = 90;
       el2.style.top = n.top + 'px';
       el2.style.left = '17px';
       el2.style.width = '366px';
       el2.style.opacity = k2 * vis;
       el2.style.transform = `translateY(${(1 - k2) * -40}px)`;
-      el2.style.transformOrigin = 'top left';
     });
+    L2.photo.style.zIndex = 95;
+    L2.photo.style.opacity = kPhoto;
+    L2.photo.style.transform = `translateY(${(1 - kPhoto) * 40}px) scale(${0.92 + 0.08 * kPhoto})`;
   }
 }
 
@@ -683,12 +703,17 @@ function renderIntro(t) {
   $('intro').style.visibility = t < s.end ? 'visible' : 'hidden';
   $('introBrand').style.transform = `translateY(${(1 - inB) * 30}px) scale(${0.92 + 0.08 * inB})`;
   $('introCheck').style.strokeDashoffset = 16 * (1 - easeOut(seg(t, 0.6, 1.1)));
-  const k1 = easeOut(seg(t, T('intro-1', 0.1), T('intro-1', 0.1) + 0.6));
+  // Боль — с первой фразой, «нет?» — когда его произносят.
+  const k1 = easeOut(seg(t, T('intro-1', 0.05), T('intro-1', 0.05) + 0.6));
   $('introTitle').style.opacity = k1;
   $('introTitle').style.transform = `translateY(${(1 - k1) * 24}px)`;
-  const k2 = easeOut(seg(t, T('intro-2', 0), T('intro-2', 0) + 0.6));
+  const warn = $('introTitle').querySelector('em');
+  const kw = easeOut(seg(t, T('intro-1', 0.55), T('intro-1', 0.55) + 0.35));
+  warn.style.opacity = 0.15 + 0.85 * kw;
+  // Суть сервиса — со второй фразой.
+  const k2 = easeOut(seg(t, T('intro-2', 0.2), T('intro-2', 0.2) + 0.6));
   $('introLead').style.opacity = k2;
-  $('introLead').style.transform = `translateY(${(1 - k2) * 18}px)`;
+  $('introLead').style.transform = `translateY(${(1 - k2) * 18}px) scale(${0.96 + 0.04 * k2})`;
   // Логотип в углу — после заставки
   const kb = easeOut(seg(t, s.end - 0.2, s.end + 0.5)) * (1 - easeIn(seg(t, S.outro.start, S.outro.start + 0.4)));
   $('brand').style.opacity = kb;
@@ -709,8 +734,6 @@ function renderOutro(t) {
   const k3 = easeOut(seg(t, T('outro-2', 0), T('outro-2', 0) + 0.6));
   $('outroContact').style.opacity = k3;
   $('outroContact').style.transform = `translateY(${(1 - k3) * 20}px) scale(${0.97 + 0.03 * k3})`;
-  // Финальное затухание в фон
-  $('stage').style.filter = `brightness(${1 - 0.0 * seg(t, D.duration - 0.6, D.duration)})`;
 }
 
 function renderChip(t, cur) {
@@ -724,7 +747,33 @@ function renderChip(t, cur) {
   }
   chip.style.opacity = win(t, cur.start, cur.end, 0.3);
   chip.style.transform = `translateY(${(1 - easeOut(seg(t, cur.start, cur.start + 0.4))) * -12}px)`;
-  $('site').style.opacity = 1;
+}
+
+/** «Итоги дня» руководителю — карточка у ноутбука в «Контроле». */
+function renderDigest(t, cur) {
+  const d = SC.control.digest;
+  const k = cur.id === 'control' ? easeOut(seg(t, d.at, d.at + 0.5)) * (1 - easeIn(seg(t, S.control.end - 0.45, S.control.end))) : 0;
+  const el = $('digest');
+  el.style.opacity = k;
+  el.style.visibility = k > 0.001 ? 'visible' : 'hidden';
+  el.style.transform = `translateY(${(1 - k) * 40}px)`;
+}
+
+/** Журнал WeSetup: карточка входит, новая строка вписывается «шторкой». */
+function renderJournal(t) {
+  const el = $('journal');
+  const { vis, dy } = presence(['journal'], t);
+  el.style.opacity = vis;
+  el.style.visibility = vis > 0.001 ? 'visible' : 'hidden';
+  el.style.transform = `translateY(${dy}px) scale(${0.96 + 0.04 * vis})`;
+  if (vis <= 0.001) return;
+  const r = SC.journal.row;
+  const k = seg(t, r.a, r.b);
+  $('jFill').style.clipPath = `inset(0 ${(1 - easeInOut(k)) * 100}% 0 0)`;
+  const ring = easeOut(seg(t, r.a - 0.3, r.a + 0.1));
+  $('jRing').style.opacity = ring;
+  $('jBadge').style.opacity = easeOut(seg(t, r.b - 0.1, r.b + 0.3));
+  $('jBadge').style.transform = `translateY(${(1 - easeOut(seg(t, r.b - 0.1, r.b + 0.3))) * 10}px)`;
 }
 
 function renderBg(t) {
@@ -740,20 +789,11 @@ function render(t) {
   renderChip(t, cur);
   renderDevice('laptop', t);
   renderDevice('phone', t);
+  renderDigest(t, cur);
+  renderJournal(t);
   renderSide(t, cur);
   renderCaption(t);
-  const c = SC.reports.csv;
-  const k = cur.id === 'reports' ? win(t, c.a, c.b, 0.35) : 0;
-  layers.csv.style.opacity = k;
-  layers.csv.style.left = '880px';
-  layers.csv.style.top = (700 + (1 - k) * 30) + 'px';
   $('site').style.opacity = cur.id === 'intro' || cur.id === 'outro' ? 0 : 1;
-  // Выноска премии: появляется, когда монетка долетела, и досчитывает до 1500.
-  const ca = T('bonus-1', 0.44);
-  const kc = cur.id === 'bonus' ? win(t, ca - 0.1, S.bonus.end - 0.2, 0.35) : 0;
-  $('callout').style.opacity = kc;
-  $('callout').style.transform = `translateX(${(1 - easeOut(seg(t, ca - 0.1, ca + 0.3))) * -30}px)`;
-  $('calloutNum').textContent = `${Math.round(1400 + 100 * easeOut(seg(t, ca, ca + 0.7)))} ₽`;
   return true;
 }
 window.setup = setup;
