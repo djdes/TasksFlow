@@ -167,7 +167,7 @@ function Leaflet() {
       </span>
       <span className="ov-leaflet-copy">
         <span className="ov-leaflet-title">Листовка — PDF, 2 страницы</span>
-        <span className="ov-leaflet-text">Как это работает, экраны и цены. Распечатать или переслать коллегам.</span>
+        <span className="ov-leaflet-text">Как это работает, экраны и тарифы. Можно распечатать или переслать коллегам.</span>
         <span className="ov-leaflet-cta">
           <Download className="w-4 h-4" aria-hidden="true" /> Скачать · {mb} МБ
         </span>

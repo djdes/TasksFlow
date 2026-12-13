@@ -148,8 +148,9 @@ body { font-family: "Manrope", sans-serif; color: #fff; -webkit-font-smoothing: 
 .step .sub { display: block; font-size: 19px; font-weight: 500; color: var(--green); margin-top: 4px; }
 
 /* ---------- Субтитры ---------- */
-.cap { left: 50%; bottom: 40px; transform: translateX(-50%); max-width: 1300px; padding: 14px 30px; border-radius: 18px; background: rgba(8,10,28,0.72);
-  border: 1px solid rgba(255,255,255,0.10); font-size: 32px; font-weight: 700; line-height: 1.3; text-align: center; letter-spacing: -0.005em; white-space: nowrap; }
+/* Длинная фраза — в две ровные строки, а не во всю ширину кадра поверх подписи сайта. */
+.cap { left: 50%; bottom: 40px; transform: translateX(-50%); width: max-content; max-width: 1240px; padding: 14px 30px; border-radius: 18px; background: rgba(8,10,28,0.72);
+  border: 1px solid rgba(255,255,255,0.10); font-size: 32px; font-weight: 700; line-height: 1.3; text-align: center; letter-spacing: -0.005em; text-wrap: balance; }
 .cap .w { color: rgba(255,255,255,0.55); }
 .cap .w.on { color: #fff; }
 
@@ -160,7 +161,7 @@ body { font-family: "Manrope", sans-serif; color: #fff; -webkit-font-smoothing: 
 .big-brand .flow { color: var(--indigo-2); }
 .title { font-family: "Onest"; font-weight: 700; font-size: 56px; letter-spacing: -0.02em; line-height: 1.15; }
 .title em { font-style: normal; color: var(--indigo-2); }
-.title em.warn { color: var(--amber); }
+.title em.accent { color: var(--amber); }
 .lead { font-size: 30px; font-weight: 500; color: rgba(255,255,255,0.72); }
 .tagline { display: inline-block; padding: 12px 28px; border-radius: 999px; background: rgba(124,140,255,0.16); border: 1px solid rgba(124,140,255,0.4);
   font-size: 26px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #dfe3ff; }
@@ -222,7 +223,7 @@ body { font-family: "Manrope", sans-serif; color: #fff; -webkit-font-smoothing: 
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5566f6"/><path d="M8 12V9.5A1.5 1.5 0 0 1 9.5 8H12M20 8h2.5A1.5 1.5 0 0 1 24 9.5V12M24 20v2.5a1.5 1.5 0 0 1-1.5 1.5H20M12 24H9.5A1.5 1.5 0 0 1 8 22.5V20" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path id="introCheck" d="m11.5 16.5 3 3 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="16" stroke-dashoffset="16"/></svg>
       <span>Tasks<span class="flow">Flow</span></span>
     </div>
-    <div class="title" id="introTitle" style="margin-top:44px">Сотрудники говорят «всё сделано»,<br>а&nbsp;проверишь&nbsp;— <em class="warn">нет?</em></div>
+    <div class="title" id="introTitle" style="margin-top:44px">Ежедневные задачи персонала&nbsp;—<br><em class="accent">под контролем</em></div>
     <div id="introLead" style="margin-top:34px"><span class="tagline">Мониторинг производственных процессов</span></div>
   </div>
 
@@ -324,13 +325,13 @@ function buildScript() {
     ],
     tap: [[box('admin-new-recurring', 'tab', 0), S.repeat.start + 0.4]],
     steps: [
-      ['Повторяются сами', T('repeat-1', 0.2)],
+      ['Повторяются автоматически', T('repeat-1', 0.2)],
       ['Каждый день или по дням недели', T('repeat-1', 0.55)],
-      ['Свой вопрос: «Кто заполняет?»', T('repeat-1', 0.82)],
+      ['Вопрос: «Кто заполняет?»', T('repeat-1', 0.82)],
     ],
   };
   sc.notify = {
-    device: 'phone', side: ['bell', 'Сервис напоминает сам'],
+    device: 'phone', side: ['bell', 'Автоматические напоминания'],
     screens: [['worker-tasks', S.notify.start - 1]],
     notes: [
       { at: T('notify-2', 0.02), top: 56, app: 'TasksFlow', time: '08:30', title: 'Доброе утро, Анна!', body: 'Задач на сегодня: 2. Выложить витрину и проверить ценники · Почистить кофемашину и капучинатор' },
@@ -339,9 +340,9 @@ function buildScript() {
     ],
     steps: [
       ['Каждому — что и когда', T('notify-1', 0.45)],
-      ['Утром — список на день', T('notify-2', 0.04)],
-      ['В нужное время — напоминание', T('notify-2', 0.38)],
-      ['Вечером — что осталось', T('notify-2', 0.72)],
+      ['Утром — план на день', T('notify-2', 0.04)],
+      ['В назначенное время — напоминание', T('notify-2', 0.38)],
+      ['Вечером — невыполненные задачи', T('notify-2', 0.72)],
       ['Telegram или push', T('notify-3', 0.15)],
     ],
   };
@@ -367,9 +368,9 @@ function buildScript() {
     photo: { at: T('worker-2', 0.6), stamp: '14.12.2026 11:02 · Кофейня «Демо»' },
     steps: [
       ['Только свои задачи', T('worker-1', 0.45)],
-      ['Снял фото', T('worker-2', 0.2)],
-      ['Нажал «Готово»', T('worker-2', 0.47)],
-      ['На фото — дата и время', T('worker-2', 0.66)],
+      ['Фото результата', T('worker-2', 0.2)],
+      ['Отметка «Готово»', T('worker-2', 0.47)],
+      ['На снимке — дата и время', T('worker-2', 0.66)],
     ],
   };
   sc.verify = {
@@ -385,8 +386,9 @@ function buildScript() {
     tap: [[box('admin-verify', 'accept', 0), T('verify-2', 1) + 0.15]],
     steps: [
       ['Эталон и фото рядом', T('verify-1', 0.45)],
-      ['Принять', T('verify-2', 0.08)],
-      ['Вернуть с причиной', T('verify-2', 0.55)],
+      // Премия — по желанию компании, не по умолчанию: одно упоминание на весь ролик.
+      ['Принять работу', T('verify-2', 0.08), 'премия — по желанию компании'],
+      ['Вернуть на доработку', T('verify-2', 0.55)],
     ],
   };
   sc.control = {
@@ -400,18 +402,18 @@ function buildScript() {
     digest: { at: T('control-2', 0.2) },
     steps: [
       ['Прогресс за день', T('control-1', 0.1)],
-      ['Кто сделал, а кто нет', T('control-1', 0.6)],
-      ['Итоги дня — сами', T('control-2', 0.3), 'в Telegram и push'],
+      ['Статус каждого сотрудника', T('control-1', 0.6)],
+      ['Итоги дня — автоматически', T('control-2', 0.3), 'в Telegram и push'],
     ],
   };
   sc.journal = {
-    device: 'none', side: ['journal', 'Журналы с WeSetup'],
+    device: 'none', side: ['journal', 'Интеграция с WeSetup'],
     screens: [],
     row: { a: T('journal-1', 0.5), b: T('journal-1', 0.82) },
     steps: [
       ['Задача принята', T('journal-1', 0.3)],
-      ['Запись в журнале — сама', T('journal-1', 0.62)],
-      ['Без бумаги и переписывания', T('journal-2', 0.1)],
+      ['Запись в журнал — автоматически', T('journal-1', 0.62)],
+      ['Без бумажного учёта', T('journal-2', 0.1)],
     ],
   };
   return sc;
@@ -482,9 +484,10 @@ function setup(data) {
   photo.innerHTML = `<div class="pic"><i class="r"></i><i class="c"></i><i class="shelf"></i><span class="stamp">${SC.worker.photo.stamp}</span></div><div class="cap2">${ICONS.check}Фото отправлено</div>`;
   $('phoneScreen').appendChild(photo);
   layers.phone.photo = photo;
-  // Субтитры: слова отдельными span — подсвечиваются по мере речи.
+  // Субтитры: слова отдельными span — подсвечиваются по мере речи. Тире
+  // держится за слово перед ним: при переносе строка с тире не начинается.
   for (const l of D.lines) {
-    const words = l.text.split(' ');
+    const words = l.text.replace(/ —/g, '\u00A0—').split(' ');
     const total = l.text.length;
     let acc = 0;
     l.words = words.map((w) => { const at = acc / total; acc += w.length + 1; return { w, at }; });
@@ -703,13 +706,13 @@ function renderIntro(t) {
   $('intro').style.visibility = t < s.end ? 'visible' : 'hidden';
   $('introBrand').style.transform = `translateY(${(1 - inB) * 30}px) scale(${0.92 + 0.08 * inB})`;
   $('introCheck').style.strokeDashoffset = 16 * (1 - easeOut(seg(t, 0.6, 1.1)));
-  // Боль — с первой фразой, «нет?» — когда его произносят.
+  // Заголовок — с первой фразой, «под контролем» — когда его произносят.
   const k1 = easeOut(seg(t, T('intro-1', 0.05), T('intro-1', 0.05) + 0.6));
   $('introTitle').style.opacity = k1;
   $('introTitle').style.transform = `translateY(${(1 - k1) * 24}px)`;
-  const warn = $('introTitle').querySelector('em');
+  const accent = $('introTitle').querySelector('em');
   const kw = easeOut(seg(t, T('intro-1', 0.55), T('intro-1', 0.55) + 0.35));
-  warn.style.opacity = 0.15 + 0.85 * kw;
+  accent.style.opacity = 0.15 + 0.85 * kw;
   // Суть сервиса — со второй фразой.
   const k2 = easeOut(seg(t, T('intro-2', 0.2), T('intro-2', 0.2) + 0.6));
   $('introLead').style.opacity = k2;

@@ -1,5 +1,5 @@
-// Листовка TasksFlow: две страницы A4. Первая — в чём боль, что делает
-// сервис, как это работает, журналы WeSetup и для кого. Вторая — что видят
+// Листовка TasksFlow: две страницы A4. Первая — суть сервиса (мониторинг
+// производственных процессов), как это работает, журналы WeSetup и для кого. Вторая — что видят
 // руководитель (на компьютере) и сотрудник (с телефона), что ещё умеет
 // сервис, базовые цены и контакты. HTML → PDF в Chromium.
 //
@@ -30,7 +30,7 @@ import { chromium, type Page } from "playwright";
 import { PLAN_FEATURES, PLAN_IDS, PLANS, type PlanId } from "../../shared/plans";
 import { DEFAULT_PRICES, formatRub, monthlyRate } from "../../shared/billing";
 import {
-  OVERVIEW_PAIN,
+  OVERVIEW_TITLE,
   OVERVIEW_ROLES as ROLES,
   OVERVIEW_TAGLINE,
   OVERVIEW_WHAT,
@@ -88,18 +88,19 @@ function prices(): Price[] {
   });
 }
 
-// Как это работает — четыре шага, простыми словами.
+// Как это работает — четыре шага, деловым тоном и простыми словами.
 const STEPS: Array<[Icon, string, string]> = [
-  [ClipboardList, "Ставите задачи", "**Один раз**: что сделать, кому и когда. Ежедневные **повторяются сами**."],
-  [BellRing, "Сервис напоминает", "**Утром** — список на день, **в нужное время** — что сделать сейчас."],
-  [Camera, "Фото вместо слов", "Сотрудник **снимает результат** и жмёт «Готово». На фото — **дата и время**."],
-  [MonitorCheck, "Вы видите факты", "**Кто сделал**, а кто нет. Работу можно **принять** или **вернуть**."],
+  [ClipboardList, "Постановка задач", "**Один раз**: что, кому и когда. Дальше — **по расписанию**."],
+  [BellRing, "Напоминания", "**Утром** — план на день, **в назначенное время** — конкретная задача."],
+  [Camera, "Фотоотчёт", "Сотрудник **фотографирует результат**. На снимке — **дата и время**."],
+  [MonitorCheck, "Контроль", "Видно, **кто выполнил**. Работу можно **принять** или **вернуть**."],
 ];
 
 // Что ещё умеет сервис — строкой под экранами.
 const MORE = [
   "Чек-листы",
-  "Свои вопросы в задаче",
+  "Контрольные вопросы",
+  // Премия — по желанию компании: одно упоминание здесь, на экранах её нет.
   "Премии за задачи",
   "Итоги дня в Telegram",
   "Отчёты и выгрузка CSV",
@@ -119,8 +120,8 @@ async function html(): Promise<string> {
   const qr = await QRCode.toString(QR_URL, { type: "svg", margin: 0, color: { dark: "#10142cff", light: "#ffffffff" } });
   const check = icon(Check, 14, 2.6);
   const plans = prices();
-  // «…«всё сделано», а проверишь — нет?» — вторая половина с новой строки.
-  const pain = rich(OVERVIEW_PAIN).replace(/», а\s/, "»,<br>а ");
+  // «Ежедневные задачи персонала — / под контролем»: акцент с новой строки.
+  const title = rich(OVERVIEW_TITLE).replace(/— /, "—<br>");
   const laptop = (name: Shot) => `<div class="laptop"><div class="lid"><img src="${shot(name)}" alt=""></div><div class="base"></div></div>`;
   const phone = (name: Shot) => `<div class="phone"><img src="${shot(name)}" alt=""></div>`;
   const top = (tag: string) => `<div class="top">
@@ -262,9 +263,9 @@ figcaption b { font-family: "Onest"; font-size: 13.5px; letter-spacing: -0.01em;
   ${top("")}
   <div class="hero">
     <span class="eyebrow">${esc(OVERVIEW_TAGLINE)}</span>
-    <h1>${pain}</h1>
+    <h1>${title}</h1>
     <p class="lead">${rich(OVERVIEW_WHAT)}</p>
-    <div class="chips">${["Бесплатно до 5 человек", "Запуск за один день", "Без обучения"].map((c) => `<span class="chip">${check}${c}</span>`).join("")}</div>
+    <div class="chips">${["Бесплатно до 5 сотрудников", "Запуск за один день", "Без обучения персонала"].map((c) => `<span class="chip">${check}${c}</span>`).join("")}</div>
   </div>
 
   <div class="stage">
@@ -284,7 +285,7 @@ figcaption b { font-family: "Onest"; font-size: 13.5px; letter-spacing: -0.01em;
 
   <div class="band">
     <span class="ic">${icon(BookCheck, 23)}</span>
-    <div><h3>С WeSetup журналы заполняются сами</h3><p>Подключите <b>wesetup.ru</b> — и принятая задача <b>сама записывается в журнал</b>. Без бумаги.</p></div>
+    <div><h3>Интеграция с WeSetup: электронные журналы</h3><p>Подключите <b>wesetup.ru</b> — принятые задачи <b>автоматически заносятся в журналы</b>.</p></div>
   </div>
 
   <div class="sec who">

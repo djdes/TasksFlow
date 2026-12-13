@@ -13,9 +13,9 @@ import { PROMO_SHOTS } from "../client/src/public/promo-shots.generated";
 import { PROMO_LEAFLET } from "../client/src/public/promo-leaflet.generated";
 import { chapterAt, clock, pickVideoSrc } from "../client/src/public/landing/PromoVideo";
 import {
-  OVERVIEW_PAIN,
   OVERVIEW_ROLES,
   OVERVIEW_TAGLINE,
+  OVERVIEW_TITLE,
   OVERVIEW_WHAT,
   OVERVIEW_WHO,
   OVERVIEW_WHO_LEAD,
@@ -32,7 +32,7 @@ const fileOf = (url: string) => path.join(PUBLIC, url.split("?")[0]);
 const versionOf = (url: string) => new URL(url, "https://x").searchParams.get("v");
 /** Все тексты «Обзора» с разметкой **жирного**. */
 const RICH_TEXTS = [
-  OVERVIEW_PAIN,
+  OVERVIEW_TITLE,
   OVERVIEW_WHAT,
   OVERVIEW_WHO_LEAD,
   OVERVIEW_WHO_NOTE,
@@ -143,9 +143,9 @@ describe("лендинг", () => {
   it("SSR: блок «Обзор» с видео, листовкой и экранами обеих ролей", () => {
     const html = render("/", { featuredPosts: [], totalPosts: 0 }, "https://tasksflow.ru").appHtml.replace(/<!-- -->/g, "");
     expect(html).toContain('id="overview"');
-    // Суть сервиса: «мониторинг производственных процессов» и боль руководителя.
+    // Суть сервиса — «мониторинг производственных процессов», заголовок с акцентом цветом.
     expect(html).toContain(OVERVIEW_TAGLINE);
-    for (const p of richParts(OVERVIEW_PAIN)) expect(html).toContain(p.bold ? `<span class="text-primary">${p.text}</span>` : p.text);
+    for (const p of richParts(OVERVIEW_TITLE)) expect(html).toContain(p.bold ? `<span class="text-primary">${p.text}</span>` : p.text);
     expectRich(html, OVERVIEW_WHAT);
     // Ролик в разметке не указан: файл выбирается и качается только по клику.
     expect(html).not.toContain("tasksflow-overview.mp4");
@@ -184,6 +184,21 @@ describe("лендинг", () => {
     expect(ld.name).toContain(OVERVIEW_TAGLINE.toLowerCase());
     expect(ld.description).toBe(plain(OVERVIEW_WHAT));
     expect(ld.description).not.toContain("*");
+  });
+});
+
+describe("тон текстов «Обзора» и ролика", () => {
+  const narration = JSON.parse(fs.readFileSync(path.join(__dirname, "../script/promo/narration.json"), "utf8")) as {
+    lines: { text: string; say?: string }[];
+  };
+  const texts = [...RICH_TEXTS, ...narration.lines.flatMap((l) => [l.text, l.say ?? ""])];
+
+  it("деловой (B2B): без разговорного «а проверишь — нет» и «знакомо?»", () => {
+    for (const t of texts) expect(t, t).not.toMatch(/проверишь|знакомо\?|жмёт|нажал/i);
+  });
+
+  it("премия — опция компании, не суть сервиса: в текстах и озвучке её нет", () => {
+    for (const t of texts) expect(t, t).not.toMatch(/преми/i);
   });
 });
 

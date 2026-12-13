@@ -13,7 +13,7 @@ import { StepsShowcase } from "../landing/StepsShowcase";
 import { FeatureBento } from "../landing/FeatureBento";
 import { CompareSlider } from "../landing/CompareSlider";
 import { Overview } from "../landing/Overview";
-import { OVERVIEW_PAIN, OVERVIEW_TAGLINE, OVERVIEW_WHAT } from "../landing/overview-content";
+import { OVERVIEW_TAGLINE, OVERVIEW_TITLE, OVERVIEW_WHAT } from "../landing/overview-content";
 import { Rich } from "../landing/Rich";
 import type { LandingData } from "../types";
 import { PLAN_FEATURES, PLANS, type PlanId } from "@shared/plans";
@@ -165,7 +165,7 @@ export function LandingPage({ data }: { data: LandingData | null }) {
 
       {/* ===== Обзор: что это, зачем, для кого — видео, листовка, экраны ролей ===== */}
       <section id="overview" className="max-w-6xl mx-auto px-4 py-20 sm:py-24">
-        <SectionHead eyebrow={OVERVIEW_TAGLINE} title={<Rich text={OVERVIEW_PAIN} className="text-primary" />} lead={<Rich text={OVERVIEW_WHAT} />} />
+        <SectionHead eyebrow={OVERVIEW_TAGLINE} title={<Rich text={OVERVIEW_TITLE} className="text-primary" />} lead={<Rich text={OVERVIEW_WHAT} />} />
         <Overview />
       </section>
 
