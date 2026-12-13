@@ -27,6 +27,17 @@ export function chapterAt(t: number, chapters: ReadonlyArray<{ start: number }> 
   return at;
 }
 
+/**
+ * Минута ролика из адреса `/?t=41`: на такие ссылки ведут «ключевые моменты»
+ * в Google (Clip в JSON-LD, `promoVideoLd`). Не число или за концом ролика — null.
+ */
+export function startFromSearch(search: string, duration: number = PROMO_VIDEO.duration): number | null {
+  const raw = new URLSearchParams(search).get("t");
+  if (raw === null || !/^\d{1,4}(\.\d+)?$/.test(raw)) return null;
+  const t = Number(raw);
+  return t < duration ? t : null;
+}
+
 /** navigator.connection (Network Information API: Chrome, Android). */
 export type NetInfo = { saveData?: boolean; effectiveType?: string };
 
@@ -53,7 +64,17 @@ export function PromoVideo() {
   const [ended, setEnded] = useState(false);
   const [chapter, setChapter] = useState(0);
   const counted = useRef(false);
+  // Пришли по ссылке на главу (`/?t=41`): постер запускает ролик с неё.
+  const [startAt, setStartAt] = useState(0);
   const { chapters, duration } = PROMO_VIDEO;
+
+  useEffect(() => {
+    const t = startFromSearch(window.location.search);
+    if (t === null) return;
+    setStartAt(t);
+    setChapter(chapterAt(t));
+    document.getElementById("overview")?.scrollIntoView({ block: "start" });
+  }, []);
 
   // Постер-кнопка пропадает — фокус переходит на плеер, а не в никуда.
   useEffect(() => {
@@ -109,8 +130,12 @@ export function PromoVideo() {
           <button
             type="button"
             className="ov-poster"
-            onClick={() => playFrom(0)}
-            aria-label={`Смотреть видео-обзор TasksFlow со звуком, ${spoken(duration)}`}
+            onClick={() => playFrom(startAt)}
+            aria-label={
+              startAt > 0
+                ? `Смотреть видео-обзор TasksFlow со звуком с ${clock(startAt)}`
+                : `Смотреть видео-обзор TasksFlow со звуком, ${spoken(duration)}`
+            }
           >
             <img src={PROMO_VIDEO.posterWebp} alt="" width={1280} height={720} loading="lazy" decoding="async" />
             <span className="ov-poster-cta" aria-hidden="true">
@@ -118,7 +143,7 @@ export function PromoVideo() {
                 <Play className="w-5 h-5" fill="currentColor" strokeWidth={0} />
               </span>
               Смотреть видео со звуком
-              <span className="ov-poster-time">{clock(duration)}</span>
+              <span className="ov-poster-time">{startAt > 0 ? `с ${clock(startAt)}` : clock(duration)}</span>
             </span>
           </button>
         )}

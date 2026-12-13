@@ -132,6 +132,25 @@ export function softwareApplicationLd(origin: string, prices: readonly PlanPrice
   };
 }
 
+/**
+ * Главы ролика как Clip: Google показывает их «ключевыми моментами» под видео
+ * в выдаче, клик ведёт на `/?t=<секунда>` — плеер стартует с главы
+ * (`startFromSearch` в PromoVideo). Конец главы — начало следующей.
+ */
+export function promoVideoClips(origin: string) {
+  const { chapters, duration } = PROMO_VIDEO;
+  return chapters.map((c, i) => {
+    const start = Math.floor(c.start);
+    return {
+      "@type": "Clip",
+      name: c.title,
+      startOffset: start,
+      endOffset: Math.floor(i + 1 < chapters.length ? chapters[i + 1].start : duration),
+      url: start > 0 ? `${origin}/?t=${start}` : `${origin}/`,
+    };
+  });
+}
+
 /** Видео-обзор с главной: сниппет с превью в поиске Яндекса и Google. */
 export function promoVideoLd(origin: string) {
   const sec = Math.round(PROMO_VIDEO.duration);
@@ -145,6 +164,7 @@ export function promoVideoLd(origin: string) {
     uploadDate: PROMO_VIDEO.published,
     duration: `PT${Math.floor(sec / 60)}M${sec % 60}S`,
     inLanguage: "ru",
+    hasPart: promoVideoClips(origin),
   };
 }
 
