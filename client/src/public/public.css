@@ -1424,7 +1424,8 @@ html[data-motion="reduced"] .ov-end { animation: none; }
 .ov-card-title { margin-bottom: 14px; font-family: var(--tf-display); font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
 .ov-why { display: grid; gap: 14px; }
 .ov-why li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; font-size: 15px; line-height: 1.45; color: hsl(var(--muted-foreground)); }
-.ov-why b { display: block; color: hsl(var(--foreground)); font-weight: 700; }
+.ov-why-title { display: block; color: hsl(var(--foreground)); font-weight: 700; }
+.ov-card strong, .ov-points strong { color: hsl(var(--foreground)); font-weight: 700; }
 .ov-why-ok { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 9px; background: hsl(var(--primary) / 0.12); color: hsl(var(--primary)); }
 .ov-who-lead { font-size: 15px; color: hsl(var(--muted-foreground)); }
 .ov-who { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }

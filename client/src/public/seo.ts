@@ -9,7 +9,7 @@ import { clusterTitle } from "./clusters";
 import type { BlogIndexData, ArticleData, LegalData, LandingData, PostFull } from "./types";
 import { DEFAULT_PRICES, priceFor, type PlanPrice } from "@shared/billing";
 import { PLANS } from "@shared/plans";
-import { OVERVIEW_WHAT } from "./landing/overview-content";
+import { OVERVIEW_TAGLINE, OVERVIEW_WHAT, plain } from "./landing/overview-content";
 import { PROMO_VIDEO } from "./promo-video.generated";
 
 export const SITE_NAME = "TasksFlow";
@@ -138,8 +138,8 @@ export function promoVideoLd(origin: string) {
   return {
     "@context": "https://schema.org",
     "@type": "VideoObject",
-    name: "Обзор TasksFlow: задачи, фотоотчёты и премии",
-    description: OVERVIEW_WHAT,
+    name: `Обзор TasksFlow: ${OVERVIEW_TAGLINE.toLowerCase()}`,
+    description: plain(OVERVIEW_WHAT),
     thumbnailUrl: `${origin}${PROMO_VIDEO.poster}`,
     contentUrl: `${origin}${PROMO_VIDEO.src}`,
     uploadDate: PROMO_VIDEO.published,

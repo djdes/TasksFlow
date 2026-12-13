@@ -124,8 +124,8 @@ export function PromoVideo() {
         )}
         {ended && (
           <div className="ov-end" role="group" aria-label="Видео закончилось">
-            <p className="ov-end-title">Попробуйте на своей команде</p>
-            <p className="ov-end-text">Бесплатно до {PLANS.start.maxUsers} человек, запуск за день.</p>
+            <p className="ov-end-title">Попробуйте в своей компании</p>
+            <p className="ov-end-text">Бесплатно до {PLANS.start.maxUsers} сотрудников, запуск за день.</p>
             <div className="ov-end-actions">
               <a
                 href="#start"

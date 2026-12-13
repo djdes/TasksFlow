@@ -25,6 +25,34 @@ const PHONE = { width: 390, height: 844 };
 const HIDE_DEMO = '.demo-bar{display:none!important}:root{--demo-bar-h:0px!important}';
 // Всплывашки («Фотография загружена») закрывают шапку — для части кадров прячем.
 const HIDE_TOASTS = '[role="region"][aria-label^="Notifications"]{display:none!important}';
+// Премия за задачу — по желанию компании, а не часть каждой задачи: на снимках
+// компания без премий (см. noBonus). Баланс в шапке сотрудника кабинет
+// показывает всегда, даже 0 ₽, — его прячем.
+const HIDE_BONUS = '[data-testid="bonus-badge"]{display:none!important}';
+
+/**
+ * Демо отвечает из памяти вкладки (demo-api.ts), поэтому премии обнуляем в
+ * разобранных ответах: премия задачи, баланс сотрудника и премия компании по
+ * умолчанию — 0. Дальше кабинет сам рисует всё как у компании без премий:
+ * без «+100 ₽» у задач, без строки премии в форме и её счётчика.
+ */
+function noBonus() {
+  const json = Response.prototype.json;
+  const zero = (v) => {
+    if (Array.isArray(v)) v.forEach(zero);
+    else if (v && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v)) {
+        const money = (k === 'price' && 'title' in v) || k === 'bonusBalance' || k === 'taskBonus';
+        if (money && typeof x === 'number') v[k] = 0;
+        else zero(x);
+      }
+    }
+    return v;
+  };
+  Response.prototype.json = async function () {
+    return zero(await json.call(this));
+  };
+}
 
 /** «Фото» витрины — та же рисованная сцена, что у демо-эталона (demo-data.ts). */
 function showcaseSvg(variant) {
@@ -107,18 +135,19 @@ async function main() {
         localStorage.setItem('theme-preference', t);
         sessionStorage.setItem('tf_demo_role', r);
       }, [role, theme]);
+      await context.addInitScript(noBonus);
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
       page.on('pageerror', (e) => errors.push(`${role}/${theme}: ${e.message}`));
       await page.goto(preview.origin + '/demo');
       await page.waitForURL('**/dashboard');
-      await page.addStyleTag({ content: HIDE_DEMO });
+      await page.addStyleTag({ content: HIDE_DEMO + HIDE_BONUS });
       await page.getByRole('heading', { name: 'Задачи', exact: true }).waitFor().catch(() => {});
       return { context, page };
     };
     const go = async (page, url) => {
       await page.goto(preview.origin + url);
-      await page.addStyleTag({ content: HIDE_DEMO });
+      await page.addStyleTag({ content: HIDE_DEMO + HIDE_BONUS });
     };
     // Шрифты и картинки догружены, анимации отыграли.
     const settle = async (page, ms = 700) => {
@@ -186,7 +215,6 @@ async function main() {
           worker: page.getByTestId('worker-picker'),
           due: page.getByTestId('due-trigger'),
           more: page.getByTestId('task-more-toggle'),
-          bonus: page.getByTestId('form-bonus-note'),
           create: page.getByRole('button', { name: 'Создать', exact: true }),
         });
         await shot(page, 'admin-new-empty', form());
@@ -218,7 +246,6 @@ async function main() {
         start: page.getByText('Начните с этой задачи'),
         first: row,
         second: page.getByText('Почистить кофемашину', { exact: false }).first(),
-        balance: page.getByText('1400 ₽').first(),
       });
       await row.click();
       const sheet = page.getByRole('dialog');
@@ -242,7 +269,7 @@ async function main() {
         await page.getByRole('button', { name: 'Дальше' }).waitFor();
         await shot(page, 'worker-done-toast', { next: page.getByRole('button', { name: 'Дальше' }) });
         await page.addStyleTag({ content: HIDE_TOASTS });
-        await shot(page, 'worker-done', { balance: page.getByText('1500 ₽').first(), count: page.getByText('Сегодня · 1 задача') });
+        await shot(page, 'worker-done', { count: page.getByText('Сегодня · 1 задача') });
       }
       await context.close();
     }

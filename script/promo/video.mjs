@@ -40,7 +40,7 @@ const NAME = 'tasksflow-overview';
 
 // Паузы: до первой фразы сцены, между фразами и после последней.
 const LEAD = { intro: 1.4, default: 0.6 };
-const TAIL = { intro: 0.9, verify: 1.5, notify: 1.1, outro: 2.8, default: 0.9 };
+const TAIL = { intro: 1.1, worker: 1.4, verify: 1.5, notify: 1.1, control: 1.3, journal: 1.3, outro: 2.8, default: 0.9 };
 const GAP = 0.4;
 
 const fmt = (t) => {
