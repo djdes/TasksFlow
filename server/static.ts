@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { setupPublicSsrProd } from "./ssr";
 import { setupPublicAssets } from "./public-assets";
+import { staticOptions } from "./static-cache";
 import { isCabinetRoute } from "../shared/cabinet-routes";
 
 export function serveStatic(app: Express) {
@@ -20,35 +21,9 @@ export function serveStatic(app: Express) {
   setupPublicAssets(app); // /og/:slug.svg, /sitemap.xml, /robots.txt
   setupPublicSsrProd(app);
 
-  // Статические файлы с хешами Vite (assets/*) — кэшируем на год immutable.
-  // HTML — не кэшируем (новый bundle ссылается на новые хеши, старый html
-  // надо обновлять). Иначе — стандартный 1y без immutable.
-  app.use(express.static(distPath, {
-    maxAge: '1y',
-    // index:false — "/" обслуживает SSR-лендинг (выше), не статичный
-    // index.html (это SPA-кабинет). SPA отдаётся через "*"-fallback ниже.
-    index: false,
-    setHeaders: (res, filePath) => {
-      // Vite пишет хеши в base64url-варианте: index-Bh37p_Mr.js,
-      // CompanySettings-QVmoLW9d.js, B_Y-k1I5.js. Старая регулярка
-      // `\.[0-9a-f]{8,}\.(js|css)$` матчила только hex и пропускала
-      // все реальные хеши Vite — assets отдавались без `immutable`,
-      // браузер ревалидировал при каждом перезагрузе. Фикс: путь
-      // внутри /assets/ ⇒ immutable (Vite туда складывает только
-      // хешированные файлы).
-      const normalized = filePath.replace(/\\/g, '/');
-      if (normalized.includes('/assets/')) {
-        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      } else if (filePath.endsWith('.html')) {
-        // HTML файлы - не кэшировать
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-      } else if (normalized.endsWith('/sw.js') || normalized.endsWith('/manifest.json')) {
-        // Service worker и манифест — всегда сверяем с сервером, иначе
-        // правка доезжала бы до установленных приложений через год.
-        res.setHeader('Cache-Control', 'no-cache');
-      }
-    }
-  }));
+  // Статика: assets/* — на год immutable, HTML — без кэша, promo/* с ?v= — на год,
+  // без ?v= — со сверкой; правила и пояснения — server/static-cache.ts.
+  app.use(express.static(distPath, staticOptions()));
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ message: "API endpoint not found" });
