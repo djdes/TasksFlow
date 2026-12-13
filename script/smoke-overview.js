@@ -88,10 +88,16 @@ async (page) => {
       if (canPlay) {
         await tab.waitForFunction(() => { const v = document.querySelector('.ov-video-el'); return v && !v.paused && v.currentTime > 0.3; }, null, { timeout: 20000 });
         check(!(await tab.evaluate(() => document.querySelector('.ov-video-el').muted)), 'video started muted');
-        await tab.locator('.ov-chapter', { hasText: 'Проверка' }).click();
-        await tab.waitForFunction(() => document.querySelector('.ov-video-el').currentTime > 49);
+        // Начало главы — из её подписи «м:сс» (clock округляет вниз), а не
+        // числом в коде: после пересборки ролика главы сдвигаются.
+        const chapter = tab.locator('.ov-chapter', { hasText: 'Проверка' });
+        const [mm, ss] = (await chapter.locator('.ov-chapter-time').textContent()).split(':').map(Number);
+        const at = mm * 60 + ss;
+        check(at > 5, `chapter «Проверка» starts at ${at}s`);
+        await chapter.click();
+        await tab.waitForFunction((from) => document.querySelector('.ov-video-el').currentTime >= from, at);
         const state = await tab.evaluate(() => ({ t: document.querySelector('.ov-video-el').currentTime, cur: document.querySelector('.ov-chapter[aria-current="true"]')?.textContent }));
-        check(state.t < 53, `chapter seek landed at ${state.t}`);
+        check(state.t < at + 3, `chapter seek landed at ${state.t}, chapter starts at ${at}`);
         check(/Проверка/.test(state.cur || ''), `current chapter: ${state.cur}`);
       }
       check(/\/promo\/tasksflow-overview\.mp4\?v=/.test(await tab.locator('.ov-video-el').getAttribute('src') || ''), 'desktop did not pick the 1080p file');

@@ -6,6 +6,7 @@ import { PROMO_LEAFLET } from "../promo-leaflet.generated";
 import { PROMO_SHOTS } from "../promo-shots.generated";
 import { trackGoal } from "../analytics";
 import { PROMO_GOALS } from "./promo-goals";
+import { Rich } from "./Rich";
 
 type ShotName = "admin-tasks" | "admin-verify" | "worker-tasks" | "worker-task";
 type Role = keyof typeof OVERVIEW_ROLES;
@@ -93,7 +94,7 @@ function RoleScreens() {
   return (
     <div className="ov-ui" data-reveal>
       <div className="ov-ui-head">
-        <h3 className="ov-ui-title">Интерфейс: руководитель и сотрудник</h3>
+        <h3 className="ov-ui-title">Руководитель — на компьютере, сотрудники — с телефона</h3>
         <div className="ov-tabs" role="tablist" aria-label="Чей экран показать" onKeyDown={onKey}>
           {ROLES.map((r) => {
             const Icon = ROLE_ICON[r];
@@ -128,7 +129,7 @@ function RoleScreens() {
                 {info.points.map((p) => (
                   <li key={p}>
                     <Check className="w-4 h-4" strokeWidth={3} aria-hidden="true" />
-                    {p}
+                    <span><Rich text={p} /></span>
                   </li>
                 ))}
               </ul>
@@ -166,7 +167,7 @@ function Leaflet() {
       </span>
       <span className="ov-leaflet-copy">
         <span className="ov-leaflet-title">Листовка — PDF, 2 страницы</span>
-        <span className="ov-leaflet-text">Что это, экраны и цены. Распечатать или переслать коллегам.</span>
+        <span className="ov-leaflet-text">Как это работает, экраны и тарифы. Можно распечатать или переслать коллегам.</span>
         <span className="ov-leaflet-cta">
           <Download className="w-4 h-4" aria-hidden="true" /> Скачать · {mb} МБ
         </span>
@@ -186,23 +187,23 @@ export function Overview() {
         </div>
         <div className="ov-side">
           <div data-reveal className="ov-card">
-            <h3 className="ov-card-title">Зачем это нужно</h3>
+            <h3 className="ov-card-title">Что это даёт</h3>
             <ul className="ov-why">
               {OVERVIEW_WHY.map(([title, text]) => (
                 <li key={title}>
                   <span className="ov-why-ok" aria-hidden="true"><Check className="w-3.5 h-3.5" strokeWidth={3.2} /></span>
-                  <span><b>{title}</b>{text}</span>
+                  <span><b className="ov-why-title">{title}</b><Rich text={text} /></span>
                 </li>
               ))}
             </ul>
           </div>
           <div data-reveal style={{ transitionDelay: "80ms" }} className="ov-card">
             <h3 className="ov-card-title">Для кого</h3>
-            <p className="ov-who-lead">{OVERVIEW_WHO_LEAD}</p>
+            <p className="ov-who-lead"><Rich text={OVERVIEW_WHO_LEAD} /></p>
             <ul className="ov-who">
               {OVERVIEW_WHO.map((w) => <li key={w}>{w}</li>)}
             </ul>
-            <p className="ov-who-note">{OVERVIEW_WHO_NOTE}</p>
+            <p className="ov-who-note"><Rich text={OVERVIEW_WHO_NOTE} /></p>
           </div>
         </div>
       </div>

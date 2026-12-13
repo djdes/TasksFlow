@@ -12,7 +12,7 @@ import { LANDING_FAQ } from "../client/src/public/landing-faq";
 import { DEFAULT_DESCRIPTION } from "../client/src/public/seo";
 import { LEGAL_DOCS } from "../client/src/public/legal";
 import { PLAN_IDS, PLANS } from "../shared/plans";
-import { OVERVIEW_WHAT } from "../client/src/public/landing/overview-content";
+import { OVERVIEW_TAGLINE, OVERVIEW_WHAT, plain } from "../client/src/public/landing/overview-content";
 import { PROMO_VIDEO } from "../client/src/public/promo-video.generated";
 import { PROMO_LEAFLET } from "../client/src/public/promo-leaflet.generated";
 
@@ -39,7 +39,9 @@ describe("buildLlmsTxt", () => {
   });
 
   it("обзор: текст блока с лендинга, видео и листовка", () => {
-    expect(txt).toContain(`## Обзор\n\n${OVERVIEW_WHAT}\n`);
+    // Суть сервиса и текст блока — без звёздочек разметки жирного.
+    expect(txt).toContain(`## Обзор\n\n${OVERVIEW_TAGLINE}. ${plain(OVERVIEW_WHAT)}\n`);
+    expect(txt).not.toContain("**");
     expect(txt).toContain(`(${ORIGIN}${PROMO_VIDEO.src})`);
     expect(txt).toContain(`(${ORIGIN}${PROMO_LEAFLET.pdf})`);
   });

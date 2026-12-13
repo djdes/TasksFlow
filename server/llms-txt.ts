@@ -11,7 +11,7 @@
 import { DEFAULT_DESCRIPTION, SITE_NAME } from "../client/src/public/seo";
 import { LANDING_FAQ } from "../client/src/public/landing-faq";
 import { LEGAL_DOCS } from "../client/src/public/legal";
-import { OVERVIEW_WHAT } from "../client/src/public/landing/overview-content";
+import { OVERVIEW_TAGLINE, OVERVIEW_WHAT, plain } from "../client/src/public/landing/overview-content";
 import { PROMO_VIDEO } from "../client/src/public/promo-video.generated";
 import { PROMO_LEAFLET } from "../client/src/public/promo-leaflet.generated";
 import { CLUSTERS } from "@shared/blog-clusters";
@@ -40,10 +40,10 @@ export function buildLlmsTxt(origin: string, posts: PostMeta[]): string {
   lines.push(
     "## Обзор",
     "",
-    oneLine(OVERVIEW_WHAT),
+    oneLine(`${OVERVIEW_TAGLINE}. ${plain(OVERVIEW_WHAT)}`),
     "",
     `- [Видео-обзор](${base}${PROMO_VIDEO.src}): ${String(minutes).replace(".", ",")} мин, с озвучкой и субтитрами`,
-    `- [Листовка PDF](${base}${PROMO_LEAFLET.pdf}): 2 страницы — что это, экраны руководителя и сотрудника, тарифы`,
+    `- [Листовка PDF](${base}${PROMO_LEAFLET.pdf}): 2 страницы — как это работает, экраны руководителя и сотрудника, тарифы`,
     "",
   );
 

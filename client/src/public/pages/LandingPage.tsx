@@ -13,7 +13,8 @@ import { StepsShowcase } from "../landing/StepsShowcase";
 import { FeatureBento } from "../landing/FeatureBento";
 import { CompareSlider } from "../landing/CompareSlider";
 import { Overview } from "../landing/Overview";
-import { OVERVIEW_WHAT } from "../landing/overview-content";
+import { OVERVIEW_TAGLINE, OVERVIEW_TITLE, OVERVIEW_WHAT } from "../landing/overview-content";
+import { Rich } from "../landing/Rich";
 import type { LandingData } from "../types";
 import { PLAN_FEATURES, PLANS, type PlanId } from "@shared/plans";
 import { LANDING_FAQ as FAQ, priceAnswer, promotionUntil } from "../landing-faq";
@@ -76,7 +77,7 @@ function pricingCards(prices: readonly PlanPrice[], promotion: PricePromotion | 
 
 const BUSINESS_SUBJECT = `TasksFlow ${PLANS.business.name}: подключение сети точек`;
 
-function SectionHead({ eyebrow, title, lead, align = "center" }: { eyebrow: string; title: ReactNode; lead?: string; align?: "center" | "left" }) {
+function SectionHead({ eyebrow, title, lead, align = "center" }: { eyebrow: string; title: ReactNode; lead?: ReactNode; align?: "center" | "left" }) {
   return (
     <div data-reveal className={`lp-head ${align === "left" ? "is-left" : ""}`}>
       <span className="lp-eyebrow">{eyebrow}</span>
@@ -152,7 +153,7 @@ export function LandingPage({ data }: { data: LandingData | null }) {
 
       {/* ===== Обзор: что это, зачем, для кого — видео, листовка, экраны ролей ===== */}
       <section id="overview" className="max-w-6xl mx-auto px-4 py-20 sm:py-24">
-        <SectionHead eyebrow="Обзор" title={<>Что такое <span className="text-primary">TasksFlow</span></>} lead={OVERVIEW_WHAT} />
+        <SectionHead eyebrow={OVERVIEW_TAGLINE} title={<Rich text={OVERVIEW_TITLE} className="text-primary" />} lead={<Rich text={OVERVIEW_WHAT} />} />
         <Overview />
       </section>
 
