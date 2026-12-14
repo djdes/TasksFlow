@@ -110,15 +110,22 @@ async (page) => {
     }
   }
 
-  // ---------- 1б. Баланс 0 и задач с премией нет — баланс всё равно сверху ----------
+  // ---------- 1б. Премии в компании нет — нет и «0 ₽»; есть сумма по умолчанию — баланс сверху ----------
   {
     const { context, tab, errors, state } = await open(person(7, 'Анна', { bonusBalance: 0, access: workerAccess }), { width: 360, height: 780 });
     try {
       state.tasks = [task(4, 'Разобрать поставку', { price: 0 })];
       await tab.goto(base + '/dashboard');
       await tab.locator('.task-card', { hasText: 'Разобрать поставку' }).waitFor();
+      // Компания и задачи уже пришли: дать кабинету отрисовать шапку по ним.
+      await tab.waitForLoadState('networkidle');
       const badge = tab.getByTestId('bonus-badge');
-      check(await badge.isVisible(), 'баланс 0 ₽ не показан сверху');
+      check((await badge.count()) === 0, 'без премий в компании сверху всё равно «0 ₽»');
+      await tab.screenshot({ path: `${shots}/bonus-worker-none-360.png` });
+
+      state.taskBonus = 30;
+      await tab.reload();
+      await badge.waitFor();
       check((await badge.innerText()).replace(/\s/g, '') === '0₽', `баланс: ${await badge.innerText()}`);
       check(errors.length === 0, `баланс 0: ${errors.join('; ')}`);
     } finally {

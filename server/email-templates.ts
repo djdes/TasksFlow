@@ -52,7 +52,7 @@ function credentialsBox(email: string, password?: string): string {
 }
 
 const AUTH_FOOTER =
-  "Если вы не запрашивали это письмо — просто проигнорируйте его.<br>TasksFlow — постановка и контроль задач для выездных команд.";
+  "Если вы не запрашивали это письмо — просто проигнорируйте его.<br>TasksFlow — мониторинг производственных процессов.";
 
 function layout(inner: string, footer: string = AUTH_FOOTER): string {
   return `<!doctype html>

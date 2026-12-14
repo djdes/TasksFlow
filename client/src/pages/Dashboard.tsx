@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { useUsers } from "@/hooks/use-users";
 import { useTasks, useDeleteTask, useCompleteTask, useUncompleteTask } from "@/hooks/use-tasks";
 import { useBonusGain } from "@/hooks/use-bonus-gain";
+import { showsBonus } from "@shared/task-bonus";
 import { useStreak } from "@/hooks/use-streak";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useToast } from "@/hooks/use-toast";
@@ -230,6 +231,15 @@ export default function Dashboard() {
   const completeTask = useCompleteTask();
   // Прибавка премии для анимации у баланса в шапке.
   const bonusGain = useBonusGain(user && !user.isAdmin ? ((user as { bonusBalance?: number }).bonusBalance ?? 0) : null);
+  // Премия — опция компании: без суммы по умолчанию, премии у задач и
+  // баланса сотрудник не видит «0 ₽» (shared/task-bonus.ts).
+  const taskPrices = tasks.map((t) => t.price);
+  const usesBonus =
+    !!user &&
+    !user.isAdmin &&
+    showsBonus((user as { bonusBalance?: number }).bonusBalance, wesetupConfig.data?.taskBonus, taskPrices);
+  // Фильтр «С премией» — тоже только при премиях (или если он уже включён).
+  const bonusChipShown = chipBonus || showsBonus(0, wesetupConfig.data?.taskBonus, taskPrices);
   const uncompleteTask = useUncompleteTask();
 
   useEffect(() => {
@@ -772,15 +782,17 @@ export default function Dashboard() {
         <Camera className="w-3.5 h-3.5" />
         <span>С фото</span>
       </button>
-      <button
-        type="button"
-        className={`quick-chip ${chipBonus ? "quick-chip-active" : ""}`}
-        aria-pressed={chipBonus}
-        onClick={() => setChipBonus((v) => !v)}
-      >
-        <Coins className="w-3.5 h-3.5" />
-        <span>С премией</span>
-      </button>
+      {bonusChipShown && (
+        <button
+          type="button"
+          className={`quick-chip ${chipBonus ? "quick-chip-active" : ""}`}
+          aria-pressed={chipBonus}
+          onClick={() => setChipBonus((v) => !v)}
+        >
+          <Coins className="w-3.5 h-3.5" />
+          <span>С премией</span>
+        </button>
+      )}
       {wesetupEnabled && (
         <button
           type="button"
@@ -873,8 +885,9 @@ export default function Dashboard() {
               как нажимаемое. Меняем на <button>, чтобы VoiceOver/TalkBack
               корректно произносили «кнопка, подробнее о премии», а
               Tab/Enter работали для пользователей без мыши. */}
-          {/* Баланс премии сотрудника — всегда, даже 0 ₽: видно, что копится. */}
-          {!user.isAdmin && (
+          {/* Баланс премии — если компания платит премии: тогда и 0 ₽ —
+              видно, что копится. Без премий шапка без монеток. */}
+          {usesBonus && (
               <button
                 type="button"
                 className={`bonus-badge${bonusGain ? " bonus-badge--gain" : ""}`}
