@@ -242,19 +242,28 @@ export function buildClosingDraft(input: {
 
 // --- PDF --------------------------------------------------------------------------------
 
-const FONT_CANDIDATES = [
-  path.join(process.cwd(), "server", "billing", "fonts", "DejaVuSans.ttf"),
-  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-];
-let cachedFont: TrueTypeFont | null = null;
+const fontCache = new Map<string, TrueTypeFont>();
+
+/** Шрифт из server/billing/fonts (или системный DejaVu); читается один раз на процесс. */
+function loadDocumentFont(file: string): TrueTypeFont {
+  const hit = fontCache.get(file);
+  if (hit) return hit;
+  const candidates = [path.join(process.cwd(), "server", "billing", "fonts", file), `/usr/share/fonts/truetype/dejavu/${file}`];
+  const found = candidates.find((candidate) => existsSync(candidate));
+  if (!found) throw new Error(`Нет шрифта для PDF: server/billing/fonts/${file}`);
+  const font = parseTrueType(readFileSync(found));
+  fontCache.set(file, font);
+  return font;
+}
 
 /** DejaVu Sans (лицензия рядом с файлом): у стандартных шрифтов PDF нет кириллицы. */
 export function documentFont(): TrueTypeFont {
-  if (cachedFont) return cachedFont;
-  const file = FONT_CANDIDATES.find((candidate) => existsSync(candidate));
-  if (!file) throw new Error("Нет шрифта для PDF: server/billing/fonts/DejaVuSans.ttf");
-  cachedFont = parseTrueType(readFileSync(file));
-  return cachedFont;
+  return loadDocumentFont("DejaVuSans.ttf");
+}
+
+/** DejaVu Sans Bold — для документов с жирным (коммерческое предложение). */
+export function documentBoldFont(): TrueTypeFont {
+  return loadDocumentFont("DejaVuSans-Bold.ttf");
 }
 
 const innKpp = (p: Party) => [p.inn ? `ИНН ${p.inn}` : null, p.kpp ? `КПП ${p.kpp}` : null].filter(Boolean).join(", ");

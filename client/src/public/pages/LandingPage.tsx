@@ -20,6 +20,7 @@ import { IndustryCards } from "../landing/IndustryCards";
 import { INDUSTRIES_PATH } from "../industries";
 import type { LandingData } from "../types";
 import { PLAN_FEATURES, PLANS, type PlanId } from "@shared/plans";
+import { ProposalCta } from "../landing/ProposalCta";
 import { LANDING_FAQ as FAQ } from "../landing-faq";
 import { DEFAULT_PRICES, formatRub, monthlyRate, promotionDiscountRub, type PlanPrice, type PricePromotion } from "@shared/billing";
 
@@ -261,6 +262,7 @@ export function LandingPage({ data }: { data: LandingData | null }) {
             </div>
           ))}
         </div>
+        <ProposalCta prices={prices} promotion={promotion} />
       </section>
 
       {/* ===== Блог-тизер ===== */}
