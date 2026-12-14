@@ -513,19 +513,20 @@ html[data-motion="reduced"] .scroll-progress { display: none; }
   animation: tf-live 1.8s ease-in-out infinite;
 }
 @keyframes tf-live { 50% { box-shadow: 0 0 0 4px hsl(var(--tf-success) / 0.22); } }
-.demo-bonus {
+/* Запись в журнал WeSetup — следом за «Принято». */
+.demo-journal {
   right: -4px; bottom: 36px;
   opacity: 0;
   transform: translateY(10px) scale(0.92);
   transition: opacity 0.35s var(--tf-ease), transform 0.5s var(--tf-ease), border-color 0.3s;
 }
-.demo-bonus.is-on { opacity: 1; transform: none; border-color: hsl(var(--tf-success) / 0.45); }
-.demo-bonus-icon {
+.demo-journal.is-on { opacity: 1; transform: none; border-color: hsl(var(--primary) / 0.4); transition-delay: 0.45s; }
+.demo-journal-icon {
   width: 30px; height: 30px;
   display: grid; place-items: center;
-  border-radius: 50%;
-  background: hsl(var(--tf-success) / 0.15);
-  color: hsl(var(--tf-success));
+  border-radius: 10px;
+  background: hsl(var(--primary) / 0.12);
+  color: hsl(var(--primary));
 }
 .demo-replay {
   display: flex;
@@ -547,7 +548,7 @@ html[data-motion="reduced"] .scroll-progress { display: none; }
 .demo-replay.is-visible { visibility: visible; opacity: 1; transition: opacity 0.25s; }
 @media (min-width: 1024px) {
   .demo-boss { left: -44px; }
-  .demo-bonus { right: -36px; }
+  .demo-journal { right: -36px; }
 }
 
 /* ---------- Бегущая строка отраслей ---------- */
@@ -731,7 +732,7 @@ html[data-motion="reduced"] .marquee { -webkit-mask-image: none; mask-image: non
   font-size: 12px; font-weight: 600;
 }
 .scr-days span.is-on { border-color: hsl(var(--primary)); background: hsl(var(--primary)); color: #fff; }
-.scr-bonus { color: hsl(var(--tf-success)); font-weight: 800; }
+.scr-remind { color: hsl(var(--primary)); font-weight: 800; }
 .scr-btn { height: 46px; display: grid; place-items: center; border-radius: 13px; background: hsl(var(--primary)); color: #fff; font-size: 14px; font-weight: 700; }
 .scr-task { display: grid; gap: 8px; padding: 12px; }
 .scr-task b, .scr-review b { display: block; font-size: 14px; font-weight: 600; line-height: 1.35; }
@@ -739,6 +740,7 @@ html[data-motion="reduced"] .marquee { -webkit-mask-image: none; mask-image: non
 .scr-chips span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
 .scr-chips .is-amber { background: hsl(var(--tf-amber) / 0.13); color: hsl(var(--tf-amber)); }
 .scr-chips .is-green { background: hsl(var(--tf-success) / 0.13); color: hsl(var(--tf-success)); }
+.scr-chips .is-primary { background: hsl(var(--primary) / 0.12); color: hsl(var(--primary)); }
 .scr-camera { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 16px; background: #10131c; }
 .scr-camera-img { display: block; width: 100%; height: 100%; }
 .scr-vf { inset: 14px; }
@@ -779,7 +781,7 @@ html[data-motion="reduced"] .marquee { -webkit-mask-image: none; mask-image: non
 @keyframes tf-sw-knob { from { transform: none; } }
 .steps.is-seen .is-active .scr-days span.is-on { animation: tf-day 0.3s var(--tf-ease) both; }
 @keyframes tf-day { from { border-color: hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--muted-foreground)); transform: scale(0.9); } }
-.steps.is-seen .is-active .scr-bonus { animation: tf-pop 0.4s var(--tf-ease) 2.7s both; }
+.steps.is-seen .is-active .scr-remind { animation: tf-pop 0.4s var(--tf-ease) 2.7s both; }
 .steps.is-seen .is-active [data-screen="create"] .scr-press { animation: tf-press 0.45s ease 3.3s both; }
 .steps.is-seen .is-active [data-screen="check"] .scr-press { animation: tf-press 0.45s ease 1.2s both; }
 @keyframes tf-press { 40% { transform: scale(0.95); box-shadow: 0 0 0 6px hsl(var(--primary) / 0.18); } }
@@ -809,7 +811,7 @@ html[data-motion="reduced"] .marquee { -webkit-mask-image: none; mask-image: non
   .bento { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .bento-photo { grid-column: span 3; grid-row: span 2; }
   .bento-checklist, .bento-repeat { grid-column: span 3; }
-  .bento-bonus, .bento-verify, .bento-report { grid-column: span 2; }
+  .bento-notify, .bento-verify, .bento-report { grid-column: span 2; }
 }
 .bento-card {
   position: relative;
@@ -889,8 +891,13 @@ html[data-motion="reduced"] .marquee { -webkit-mask-image: none; mask-image: non
 .bento-week .is-on { border-color: hsl(var(--primary) / 0.25); background: hsl(var(--primary) / 0.12); color: hsl(var(--primary)); }
 .bento-repeat:hover .bento-week .is-on { border-color: hsl(var(--primary)); background: hsl(var(--primary)); color: #fff; }
 .bento-caption { margin-top: 10px; color: hsl(var(--muted-foreground)); font-size: 13px; }
-.bento-money { font-family: var(--tf-display); font-size: 3.2rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: hsl(var(--tf-success)); }
-.bento-money span { font-size: 0.55em; }
+/* Напоминания: два уведомления — утренний план и задача ко времени. */
+.bento-notes { display: grid; gap: 8px; max-width: 340px; }
+.bento-note { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 12px; border-radius: 12px; border: 1px solid hsl(var(--border)); background: hsl(var(--background)); font-size: 13.5px; transition: transform 0.35s var(--tf-ease), border-color 0.3s; }
+.bento-note svg { flex-shrink: 0; color: hsl(var(--primary)); }
+.bento-note b { font-weight: 700; color: hsl(var(--primary)); }
+.bento-note span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bento-notify:hover .bento-note { border-color: hsl(var(--primary) / 0.35); transform: translateX(4px); }
 .bento-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .bento-pill { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid hsl(var(--border)); background: hsl(var(--background)); font-size: 14px; font-weight: 600; }
 .bento-pill.is-ok { border-color: hsl(var(--tf-success) / 0.3); background: hsl(var(--tf-success) / 0.12); color: hsl(var(--tf-success)); }
@@ -1075,10 +1082,11 @@ html[data-motion="reduced"] .marquee { -webkit-mask-image: none; mask-image: non
    ============================================================ */
 
 /* На десктопе заголовок hero — ровно три строки: кегль считается от
-   ширины колонки (самая длинная строка ≈ 10,7em). Без cqi остаётся clamp. */
+   ширины колонки (самая длинная, «Показываем результат.», ≈ 11em).
+   Без cqi остаётся clamp. */
 .hero-copy { container-type: inline-size; }
 @media (min-width: 1024px) {
-  .hero-title { font-size: min(4.4rem, 9.2cqi); }
+  .hero-title { font-size: min(4.4rem, 8.9cqi); }
 }
 
 /* ---------- Текст документа или статьи — только на токенах ---------- */
@@ -1306,6 +1314,10 @@ html[data-motion="reduced"] .post-featured:hover .post-cover > div { transform: 
 .ov-poster { position: absolute; inset: 0; display: block; width: 100%; padding: 0; border: 0; cursor: pointer; background: #f3f4f7; }
 .ov-poster img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
 .ov-poster:hover img { scale: 1.02; }
+/* Живой постер: беззвучный цикл поверх картинки, проявляется, когда пошёл. */
+.ov-loop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; background: #f3f4f7; transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), scale 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.ov-loop.is-live { opacity: 1; }
+.ov-poster:hover .ov-loop { scale: 1.02; }
 .ov-poster:focus-visible { outline: 3px solid hsl(var(--primary)); outline-offset: -3px; }
 .ov-poster-cta {
   position: absolute; left: 18px; bottom: 18px; z-index: 1;

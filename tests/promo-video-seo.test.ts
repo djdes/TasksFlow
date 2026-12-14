@@ -1,59 +1,15 @@
 /**
- * Видео-обзор в поиске: главы ролика — Clip в JSON-LD («ключевые моменты» в Google),
- * ссылки глав `/?t=N` запускают плеер с нужной секунды, ролик — в карте сайта
- * (Google Video sitemap), `t` склеивается в Яндексе (Clean-param).
+ * Видео-обзор в поиске: ролик — в карте сайта (Google Video sitemap), ссылки глав
+ * `/?t=N` (Clip в JSON-LD, tests/promo-overview.test.ts) склеиваются с главной
+ * в Яндексе (Clean-param).
  */
 import express from "express";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PROMO_VIDEO } from "../client/src/public/promo-video.generated";
-import { startFromSearch } from "../client/src/public/landing/PromoVideo";
-import { promoVideoClips, promoVideoLd } from "../client/src/public/seo";
 import { promoVideoSitemapTag, ROBOTS_CLEAN_PARAMS, setupPublicAssets } from "../server/public-assets";
 
 const ORIGIN = "https://tasksflow.ru";
-
-describe("главы ролика в JSON-LD (Clip)", () => {
-  const clips = promoVideoClips(ORIGIN);
-
-  it("по Clip на главу, отрезки идут подряд и не выходят за ролик", () => {
-    expect(clips).toHaveLength(PROMO_VIDEO.chapters.length);
-    clips.forEach((c, i) => {
-      expect(c["@type"]).toBe("Clip");
-      expect(c.name).toBe(PROMO_VIDEO.chapters[i].title);
-      expect(Number.isInteger(c.startOffset)).toBe(true);
-      expect(c.endOffset).toBeGreaterThan(c.startOffset);
-      expect(c.endOffset).toBeLessThanOrEqual(PROMO_VIDEO.duration);
-      if (i > 0) expect(c.startOffset).toBe(clips[i - 1].endOffset);
-    });
-    expect(clips[0].startOffset).toBe(0);
-  });
-
-  it("ссылка главы — та же страница с ?t=, первая — сама главная", () => {
-    expect(clips[0].url).toBe(`${ORIGIN}/`);
-    for (const c of clips.slice(1)) expect(c.url).toBe(`${ORIGIN}/?t=${c.startOffset}`);
-    expect(promoVideoLd(ORIGIN).hasPart).toEqual(clips);
-  });
-
-  it("ссылка главы запускает плеер с её секунды", () => {
-    for (const c of clips.slice(1)) {
-      expect(startFromSearch(new URL(c.url).search)).toBe(c.startOffset);
-    }
-  });
-});
-
-describe("startFromSearch", () => {
-  it("принимает только секунды внутри ролика", () => {
-    expect(startFromSearch("?t=41")).toBe(41);
-    expect(startFromSearch("?utm_source=x&t=9.7")).toBe(9.7);
-    expect(startFromSearch("")).toBeNull();
-    expect(startFromSearch("?t=")).toBeNull();
-    expect(startFromSearch("?t=-5")).toBeNull();
-    expect(startFromSearch("?t=1e3")).toBeNull();
-    expect(startFromSearch("?t=abc")).toBeNull();
-    expect(startFromSearch(`?t=${Math.ceil(PROMO_VIDEO.duration)}`)).toBeNull();
-  });
-});
 
 describe("ролик в карте сайта", () => {
   it("тег video:video с превью, файлом, длительностью в секундах и датой", () => {

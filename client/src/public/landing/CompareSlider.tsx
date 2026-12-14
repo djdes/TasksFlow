@@ -105,7 +105,7 @@ export function CompareSlider() {
             </li>
           ))}
         </ul>
-        <div className="tf-foot">Отчёт принят · премия начислена</div>
+        <div className="tf-foot">Отчёт принят · внесено в журнал</div>
       </div>
 
       <span className="compare-handle" aria-hidden="true"><span><ChevronsLeftRight className="w-4 h-4" /></span></span>

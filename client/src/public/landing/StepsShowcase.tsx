@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { Camera, Check, Coins, RotateCcw } from "lucide-react";
+import { BellRing, Camera, Check, RotateCcw } from "lucide-react";
 import { MiniPhoto } from "./MiniPhoto";
 import { prefersReducedMotion, useActiveInView } from "./use-motion";
 
@@ -11,9 +11,9 @@ import { prefersReducedMotion, useActiveInView } from "./use-motion";
  * конечном состоянии, автопереключения нет.
  */
 const STEPS = [
-  { key: "create", who: "Руководитель", title: "Поставьте задачи", text: "Напишите, что нужно сделать. Добавьте чек-лист и фото-пример — за пару минут." },
-  { key: "do", who: "Сотрудник", title: "Сотрудник выполняет", text: "Видит список на день в телефоне. Отмечает «готово» и прикладывает фото." },
-  { key: "check", who: "Руководитель", title: "Вы контролируете", text: "Видите, что и как сделано. Подтверждаете и начисляете премию." },
+  { key: "create", who: "Руководитель", title: "Поставьте задачи", text: "Что сделать, кому и к какому сроку. Регулярные задачи повторяются сами." },
+  { key: "do", who: "Сотрудник", title: "Сотрудник выполняет", text: "Сервис напоминает, что и когда сделать. Выполнение подтверждается фото." },
+  { key: "check", who: "Руководитель", title: "Вы контролируете", text: "Видите фактическое выполнение. Принимаете работу или возвращаете на доработку." },
 ] as const;
 
 const TASK = "Протереть витрину с напитками";
@@ -57,7 +57,7 @@ function ScreenCreate({ active, animate }: ScreenProps) {
           {DAYS.map((d, i) => <span key={d} className={i < 6 ? "is-on" : ""} style={{ animationDelay: `${2100 + i * 70}ms` }}>{d}</span>)}
         </div>
       </div>
-      <div className="scr-row"><span><Coins className="w-4 h-4" /> Премия</span><b className="scr-bonus">+150 ₽</b></div>
+      <div className="scr-row"><span><BellRing className="w-4 h-4" /> Напомнить</span><b className="scr-remind tabular-nums">08:00</b></div>
       <div className="scr-btn scr-press">Создать задачу</div>
     </div>
   );
@@ -69,7 +69,7 @@ function ScreenDo(_: ScreenProps) {
       <div className="scr-top"><span>Сергей · сегодня</span><span className="scr-pill">3 задачи</span></div>
       <div className="scr-task">
         <b>{TASK}</b>
-        <div className="scr-chips"><span className="is-amber"><Camera className="w-3 h-3" /> Фото</span><span className="is-green">+150 ₽</span></div>
+        <div className="scr-chips"><span className="is-amber"><Camera className="w-3 h-3" /> Фото</span><span className="is-primary"><BellRing className="w-3 h-3" /> 08:00</span></div>
       </div>
       <div className="scr-camera">
         <MiniPhoto kind="showcase" className="scr-camera-img" />
@@ -101,7 +101,7 @@ function ScreenCheck(_: ScreenProps) {
         </div>
       </div>
       <div className="scr-actions"><span className="scr-ghost">Вернуть</span><span className="scr-ok scr-press">Принять</span></div>
-      <div className="scr-accepted"><Check className="w-4 h-4" strokeWidth={3} /> Принято · +150 ₽ Сергею</div>
+      <div className="scr-accepted"><Check className="w-4 h-4" strokeWidth={3} /> Принято · внесено в журнал</div>
       <div className="scr-team">
         <span className="scr-label">Смена сегодня</span>
         {TEAM.map((p, i) => (

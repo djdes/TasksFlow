@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Camera, Check, RotateCcw } from "lucide-react";
+import { BookCheck, Camera, Check, RotateCcw } from "lucide-react";
 import { MiniPhoto, type PhotoKind } from "./MiniPhoto";
 import { prefersReducedMotion, useActiveInView } from "./use-motion";
 
 /**
  * Живой макет смены в hero. Сам проигрывает сценарий: сотрудник отмечает
- * задачи, снимает фото, отправляет отчёт, руководитель принимает, премия
- * начисляется. Клик по задаче отдаёт управление человеку — демо замирает
+ * задачи, снимает фото, отправляет отчёт, руководитель принимает, запись
+ * уходит в журнал WeSetup. Премии здесь нет: это опция компании. Клик по задаче отдаёт управление человеку — демо замирает
  * и предлагает показать сценарий заново. Без движения (reduced motion)
  * демо не играет само, но остаётся кликабельным.
  * SSR-safe: стартовое состояние детерминировано, таймеры — только в эффектах.
@@ -26,8 +26,6 @@ const INITIAL: Demo = {
   flash: 0,
   sent: false,
 };
-
-const BONUS = 300;
 
 function snap(s: Demo, i: number): Demo {
   return {
@@ -55,24 +53,6 @@ const SCRIPT: Array<[number, (s: Demo) => Demo]> = [
   [1100, sendAll],
   [4200, () => INITIAL],
 ];
-
-function useCountUp(target: number, run: boolean, ms = 750) {
-  const [value, setValue] = useState(run ? 0 : target);
-  useEffect(() => {
-    if (!run) { setValue(target); return; }
-    setValue(0);
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / ms);
-      setValue(Math.round(target * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, run, ms]);
-  return value;
-}
 
 export function HeroDemo() {
   const [state, setState] = useState<Demo>(INITIAL);
@@ -107,7 +87,6 @@ export function HeroDemo() {
 
   const doneCount = state.items.filter((i) => i.done).length;
   const total = state.items.length;
-  const bonus = useCountUp(BONUS, state.sent && canAnimate);
   const C = 2 * Math.PI * 17;
 
   return (
@@ -167,11 +146,11 @@ export function HeroDemo() {
         </div>
       </div>
 
-      <div className={`demo-float demo-bonus ${state.sent ? "is-on" : ""}`} aria-hidden={!state.sent}>
-        <span className="demo-bonus-icon"><Check className="w-4 h-4" strokeWidth={3} /></span>
+      <div className={`demo-float demo-journal ${state.sent ? "is-on" : ""}`} aria-hidden={!state.sent}>
+        <span className="demo-journal-icon"><BookCheck className="w-4 h-4" /></span>
         <div className="leading-tight">
-          <div className="demo-float-label">Премия начислена</div>
-          <div className="demo-float-value tabular-nums">+{bonus} ₽</div>
+          <div className="demo-float-label">Журнал WeSetup</div>
+          <div className="demo-float-value">Запись внесена</div>
         </div>
       </div>
 

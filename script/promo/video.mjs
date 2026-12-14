@@ -8,12 +8,13 @@
 // Всё сразу, с листовкой, — npm run promo.
 //
 // Флаги: --stills 3,12.5 — только кадры в output/promo/stills (быстрая
-// проверка); --poster — только постер и модуль, ролик не трогать;
-// --fps 30 — частота кадров.
+// проверка); --poster — только постер, живой постер и модуль, ролик не
+// трогать; --fps 30 — частота кадров.
 //
 // Пишет client/public/promo/: tasksflow-overview.mp4 (1080p, для ПК),
 // tasksflow-overview-720.mp4 (для телефонов и медленной сети — плеер выбирает
-// при клике), постер .jpg (JSON-LD) и .webp (страница), субтитры .vtt; и
+// при клике), постер .jpg (JSON-LD) и .webp (страница), живой постер
+// -loop.mp4 (беззвучный цикл ~7 с под кнопкой «Смотреть»), субтитры .vtt; и
 // client/src/public/promo-video.generated.ts — главы и адреса для лендинга.
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -42,6 +43,11 @@ const NAME = 'tasksflow-overview';
 const LEAD = { intro: 1.4, default: 0.6 };
 const TAIL = { intro: 1.1, worker: 1.4, verify: 1.5, notify: 1.1, control: 1.3, journal: 1.3, outro: 2.8, default: 0.9 };
 const GAP = 0.4;
+
+// Живой постер: кусок сцены «Фотоотчёт» без субтитров — сотрудник открывает
+// задачу, снимает фото, на снимке дата и время. Хвост плавно (fade) уходит
+// в начало, поэтому цикл без скачка. 960 px и CRF 23 — около 150 КБ.
+const LOOP = { scene: 'worker', offset: 1.95, length: 7.5, fade: 0.6, width: 960, crf: 23 };
 
 const fmt = (t) => {
   const ms = Math.round(t * 1000);
@@ -81,11 +87,11 @@ async function timeline() {
  */
 async function writeModule(tl) {
   const file = (suffix) => path.join(PUBLIC, `${NAME}${suffix}`);
-  const bufs = await Promise.all(['.mp4', '-720.mp4', '.vtt', '.jpg', '.webp'].map((x) => fs.readFile(file(x))));
+  const bufs = await Promise.all(['.mp4', '-720.mp4', '.vtt', '.jpg', '.webp', '-loop.mp4'].map((x) => fs.readFile(file(x))));
   const hash = createHash('sha256');
   for (const b of bufs) hash.update(b);
   const v = hash.digest('hex').slice(0, 10);
-  const [buf, small] = bufs;
+  const [buf, small, , , , loop] = bufs;
   const mb = (b) => Math.round((b.length / 1048576) * 10) / 10;
   const chapters = tl.scenes.map((s) => `    { title: ${JSON.stringify(s.title)}, start: ${Math.round(s.start * 10) / 10} },`);
   const published = new Date((await fs.stat(file('.mp4'))).mtime).toLocaleDateString('sv-SE', { timeZone: 'Europe/Moscow' });
@@ -98,12 +104,14 @@ export const PROMO_VIDEO = {
   poster: "/promo/${NAME}.jpg?v=${v}",
   posterWebp: "/promo/${NAME}.webp?v=${v}",
   captions: "/promo/${NAME}.vtt?v=${v}",
+  loop: "/promo/${NAME}-loop.mp4?v=${v}",
   width: 1920,
   height: 1080,
   duration: ${Math.round(tl.duration * 10) / 10},
   published: "${published}",
   sizeMb: ${mb(buf)},
   sizeMbSmall: ${mb(small)},
+  loopKb: ${Math.round(loop.length / 1024)},
   chapters: [
 ${chapters.join('\n')}
   ],
@@ -158,8 +166,43 @@ async function main() {
     await fs.writeFile(path.join(PUBLIC, `${NAME}.webp`), Buffer.from(webp, 'base64'));
   };
 
+  // Цикл: кадры [from, from + length + fade], хвост поверх головы (xfade).
+  // Первый кадр — from + fade, последний — снова он же: шов не виден.
+  const loop = async () => {
+    const scene = tl.scenes.find((s) => s.id === LOOP.scene);
+    const from = scene.start + LOOP.offset;
+    const { length: L, fade: d } = LOOP;
+    if (from + L + d > scene.end) throw new Error(`Цикл выходит за сцену ${LOOP.scene}`);
+    await page.evaluate(() => { document.getElementById('cap').style.visibility = 'hidden'; });
+    const file = path.join(PUBLIC, `${NAME}-loop.mp4`);
+    const ff = spawn('ffmpeg', [
+      '-y', '-v', 'error',
+      '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
+      '-filter_complex', [
+        `[0:v]scale=${LOOP.width}:-2:flags=lanczos,split=2[a][b]`,
+        `[a]trim=start=${d}:end=${L + d},setpts=PTS-STARTPTS[body]`,
+        `[b]trim=start=0:end=${d},setpts=PTS-STARTPTS[head]`,
+        `[body][head]xfade=transition=fade:duration=${d}:offset=${L - d},format=yuv420p[v]`,
+      ].join(';'),
+      '-map', '[v]', '-an',
+      '-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation', '-crf', String(LOOP.crf), '-r', String(FPS),
+      '-movflags', '+faststart', file,
+    ], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const done = once(ff, 'close');
+    const frames = Math.round((L + d) * FPS);
+    for (let f = 0; f < frames; f++) {
+      const jpg = await frame(from + f / FPS, { type: 'jpeg', quality: 92 });
+      if (!ff.stdin.write(jpg)) await once(ff.stdin, 'drain');
+    }
+    ff.stdin.end();
+    const [code] = await done;
+    if (code !== 0) throw new Error(`ffmpeg (цикл) завершился с кодом ${code}`);
+    console.log(`${path.relative(root, file)}: ${Math.round((await fs.stat(file)).size / 1024)} КБ`);
+  };
+
   if (POSTER_ONLY) {
     await poster();
+    await loop();
     await browser.close();
     await writeModule(tl);
     return;
@@ -217,6 +260,7 @@ async function main() {
   if (code !== 0) throw new Error(`ffmpeg завершился с кодом ${code}`);
 
   await poster();
+  await loop();
   await browser.close();
 
   const vtt = ['WEBVTT', '', ...tl.lines.flatMap((l, i) => [String(i + 1), `${fmt(l.start)} --> ${fmt(l.end + 0.2)}`, l.text, ''])].join('\n');

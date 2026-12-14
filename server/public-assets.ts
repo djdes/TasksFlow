@@ -51,7 +51,7 @@ export function setupPublicAssets(app: Express): void {
     const slug = file.replace(/\.(svg|png)$/, "");
     const post = getPost(slug);
     const cover = {
-      title: post?.title || "TasksFlow — контроль задач для команд",
+      title: post?.title || "Мониторинг производственных процессов",
       cluster: post?.cluster || "upravlenie",
       // Неизвестный адрес — общая обложка: кэш не растёт от случайных slug.
       slug: post ? slug : "default",
@@ -150,7 +150,7 @@ export function setupPublicAssets(app: Express): void {
  * (`Clean-param`): без неё `/?utm_source=tg` и `/?ysclid=…` (Яндекс дописывает
  * его к ссылкам из выдачи) — отдельные страницы-дубли в индексе. Google
  * директиву пропускает. Параметры, от которых зависит страница, сюда не класть.
- * `t` — минута видео-обзора (`/?t=41`, ссылки «ключевых моментов»): страница та же.
+ * `t` — секунда видео-обзора (`/?t=41`, ссылки «ключевых моментов»): страница та же.
  */
 export const ROBOTS_CLEAN_PARAMS =
   "utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&ysclid&gclid&fbclid&etext&_openstat&t";
