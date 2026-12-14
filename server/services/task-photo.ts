@@ -21,6 +21,7 @@ import {
 import { accessOf } from "../access";
 import { isTaskAdmin } from "@shared/roles";
 import { isQuestionItem, itemNeedsPhoto, validAnswer } from "@shared/checklist";
+import { queueResultFingerprint } from "../photo-match";
 
 /** Общая часть: найти задачу, проверить компанию и права исполнителя. */
 async function loadTaskForPhoto(
@@ -60,6 +61,11 @@ async function loadTaskForPhoto(
   return task;
 }
 
+/** Кто прислал фото: человек из сессии или бота; у API-ключа — исполнитель задачи. */
+function senderId(actor: TaskActor, task: Task): number | null {
+  return actorUserId(actor) ?? task.workerId ?? null;
+}
+
 export type AttachTaskPhotoResult = {
   photoUrl: string;
   photoUrls: string[];
@@ -94,6 +100,8 @@ export async function attachTaskPhoto({
     throw new TaskServiceError(500, "Ошибка обновления задачи");
   }
 
+  // Отпечаток и поиск повтора — в фоне, ответ не ждёт (server/photo-match).
+  queueResultFingerprint({ companyId: updatedTask.companyId, taskId, itemId: null, userId: senderId(actor, updatedTask), photoUrl });
   publishToCompany(updatedTask.companyId, { type: "tasks", taskId });
   return {
     photoUrl,
@@ -144,6 +152,7 @@ export async function attachChecklistItemPhoto({
     throw new TaskServiceError(500, "Ошибка обновления задачи");
   }
 
+  queueResultFingerprint({ companyId: updatedTask.companyId, taskId, itemId, userId: senderId(actor, updatedTask), photoUrl });
   publishToCompany(updatedTask.companyId, { type: "tasks", taskId });
   return { photoUrl, task: updatedTask };
 }

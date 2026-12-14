@@ -9,6 +9,7 @@ import { reminderSender, reminderStore, weeklySender, weeklyStore } from "./remi
 import { pushConfig, sendToUsers } from "./push";
 import { deferStore, flushDeferred } from "./push/quiet";
 import { photoRetentionDays, pruneHistoryPhotos, resetStore } from "./task-history-store";
+import { prunePhotoFingerprints } from "./photo-match";
 
 /**
  * Раз в минуту, по местному времени каждой компании:
@@ -16,7 +17,8 @@ import { photoRetentionDays, pruneHistoryPhotos, resetStore } from "./task-histo
  *   • напоминания и итоги дня в Telegram (если бот запущен) и push;
  *   • в начале недели — «Итоги недели» руководителям (Telegram, push, письмо);
  *   • утром — push, накопленные за ночь (тихие часы компании);
- *   • раз в сутки — удаление фото старше PHOTO_RETENTION_DAYS, если задан;
+ *   • раз в сутки — удаление фото старше PHOTO_RETENTION_DAYS, если задан,
+ *     и отпечатков фото-результатов старше 90 дней (server/photo-match);
  *   • раз в 10 минут — оплата: предупреждения и автосписания (server/billing).
  * Внешний cron для компаний больше не нужен; `npm run reset-tasks`
  * вызывает ту же логику сброса и безопасен при одновременном запуске.
@@ -24,6 +26,7 @@ import { photoRetentionDays, pruneHistoryPhotos, resetStore } from "./task-histo
 const TICK_MS = 60_000;
 let running = false;
 let lastPruneDay: string | null = null;
+let lastFingerprintPruneDay: string | null = null;
 // Оплата: протухшие заказы, предупреждения и автосписания — раз в 10 минут.
 // Свой замок и фоном: медленная касса не должна задерживать полуночный
 // сброс задач и напоминания.
@@ -106,6 +109,11 @@ export async function dailyTick(now: number = Math.floor(Date.now() / 1000)): Pr
 
     const days = photoRetentionDays();
     const today = dayInZone(now, DEFAULT_TIMEZONE);
+    if (lastFingerprintPruneDay !== today) {
+      lastFingerprintPruneDay = today;
+      const pruned = await prunePhotoFingerprints(now);
+      if (pruned > 0) logger.info({ pruned }, "[photo-match] удалены отпечатки старше 90 дней");
+    }
     if (days && lastPruneDay !== today) {
       lastPruneDay = today;
       let total = 0;

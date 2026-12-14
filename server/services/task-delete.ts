@@ -10,6 +10,7 @@
 import type { Task } from "@shared/schema";
 import { storage } from "../storage";
 import { resolveUploadAbs } from "../uploads-paths";
+import { forgetTaskFingerprints } from "../photo-match";
 
 /** Премию вернуть не удалось — задачу не удаляем, иначе баланс разойдётся. */
 export class BalanceReversalError extends Error {
@@ -57,6 +58,8 @@ export async function removeTask(existing: Task, actorUserId: number | null): Pr
   }
 
   await storage.deleteTask(existing.id);
+  // Отпечатки фото задачи (server/photo-match) — в фоне, ответ не ждёт.
+  forgetTaskFingerprints(existing.id);
 
   // Audit log (П-17 спека Wesetup): фиксируем deletion.
   const { recordAudit } = await import("../audit-log");

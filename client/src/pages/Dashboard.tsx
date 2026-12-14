@@ -44,6 +44,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { FeedbackToggle } from "@/components/FeedbackToggle";
 import { cabinetNav } from "@/lib/cabinet-nav";
 import { useAwaitingVerification } from "@/hooks/use-verification-queue";
+import { usePhotoMatches } from "@/hooks/use-photo-matches";
 import { useWesetupConfiguration } from "@/hooks/use-wesetup";
 import { OnboardingTour } from "@/components/OnboardingTour";
 import { Portal } from "@/components/Portal";
@@ -486,6 +487,8 @@ export default function Dashboard() {
     () => (simple ? newTaskIds(tasks.filter((t) => t.workerId === user?.id), seenBefore) : undefined),
     [simple, tasks, user?.id, seenBefore],
   );
+  // Значок «Похожее фото» на карточке — тем, кто принимает задачи.
+  const photoMatches = usePhotoMatches(canVerify);
 
   /**
    * Открыть журнальную форму ВНУТРИ TasksFlow.
@@ -1340,6 +1343,7 @@ export default function Dashboard() {
             // (verifier + submitted-filler) с маленькими подзаголовками.
             isVerifyTask={isToVerify}
             newIds={newIds}
+            photoMatches={photoMatches}
           />
         )}
 

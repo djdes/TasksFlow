@@ -43,6 +43,7 @@ import {
   type DraftAttachment,
 } from "./attachments";
 import { renderCreatedSummary, renderSegmentCard, renderSummaryCard, type WorkerOption } from "./cards";
+import { syncExampleFingerprints } from "../photo-match";
 
 const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const SPINNER_INTERVAL_MS = 2_500;
@@ -427,6 +428,7 @@ export async function createTasksFromDraft(params: {
         }
         if (urls.length > 0) {
           await storage.updateTask(task.id, { examplePhotoUrls: urls });
+          syncExampleFingerprints(task.id, author.id);
         }
       }
 

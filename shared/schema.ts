@@ -1145,3 +1145,30 @@ export const bannerInputSchema = z.object({
 });
 export type BannerInput = z.infer<typeof bannerInputSchema>;
 
+// ===== Отпечатки фото: защита от повторных снимков =====
+// Таблицу создаёт script/create-photo-fingerprints-table.ts; логика —
+// server/photo-match. Строка — фото-результат (задачи или пункта чек-листа)
+// или фото-пример задачи; hash — dHash 256 бит (64 hex). У фото-результата,
+// похожего на прежнее, — снимок совпадения (match_*): пометка остаётся,
+// даже если прежнее фото потом удалят. Время — unix sec.
+export const photoFingerprints = mysqlTable("photo_fingerprints", {
+  id: int("id").primaryKey().autoincrement(),
+  companyId: int("company_id").notNull(),
+  taskId: int("task_id").notNull(),
+  itemId: varchar("item_id", { length: 64 }),
+  // Кто прислал фото (у примера — кто поставил задачу; может быть неизвестен).
+  userId: int("user_id"),
+  photoUrl: varchar("photo_url", { length: 500 }).notNull(),
+  kind: varchar("kind", { length: 16 }).notNull(), // result | example
+  hash: varchar("hash", { length: 64 }).notNull(),
+  createdAt: int("created_at").notNull().default(0),
+  matchKind: varchar("match_kind", { length: 16 }),
+  matchTaskId: int("match_task_id"),
+  matchUserId: int("match_user_id"),
+  matchPhotoUrl: varchar("match_photo_url", { length: 500 }),
+  matchCreatedAt: int("match_created_at"),
+  matchDistance: int("match_distance"),
+});
+
+export type PhotoFingerprintRow = typeof photoFingerprints.$inferSelect;
+export type InsertPhotoFingerprint = typeof photoFingerprints.$inferInsert;

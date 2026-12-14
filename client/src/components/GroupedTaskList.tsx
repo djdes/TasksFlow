@@ -13,6 +13,7 @@ import {
   Coins,
   Copy,
   Edit2,
+  Images,
   ListChecks,
   Lock,
   MessageCircleQuestion,
@@ -37,6 +38,8 @@ import { avatarTone } from "@/lib/shift-summary";
 import { isQuestionItem } from "@shared/checklist";
 import { sortByUrgency } from "@/lib/task-suggestions";
 import { getDueStatus } from "@shared/task-visibility";
+import type { PhotoMatch } from "@shared/photo-match";
+import { photoMatchHint } from "@/components/PhotoMatchNote";
 
 const EASE_OUT_QUINT = [0.23, 1, 0.32, 1] as const;
 // Кривые stageshow (motion.css: --ease-arrive, --ease-app): появление —
@@ -154,6 +157,9 @@ type Props = {
   isVerifyTask?: (task: Task) => boolean;
   /** Задачи, появившиеся с прошлого захода сотрудника, — значок «Новая». */
   newIds?: ReadonlySet<number>;
+  /** Пометки «фото похоже на прежнее» (только у того, кто принимает задачи) —
+   *  маленький значок на карточке. */
+  photoMatches?: ReadonlyMap<number, readonly PhotoMatch[]>;
 };
 
 /**
@@ -191,6 +197,7 @@ export function GroupedTaskList(props: Props) {
     searchQuery,
     isVerifyTask,
     newIds,
+    photoMatches,
   } = props;
   const shortName = getUserShortName ?? getUserName;
 
@@ -295,6 +302,8 @@ export function GroupedTaskList(props: Props) {
     // Цвет срочности у сотрудника: просрочено — красная полоска, сегодня — янтарная.
     const dueKind = !isCompleted && !isSubmitted ? getDueStatus((task as { dueDate?: number | null }).dueDate ?? null).kind : "none";
     const isNew = simple && !isCompleted && Boolean(newIds?.has(task.id));
+    // Только у того, кто принимает задачу: своих работ сервер не помечает.
+    const sameShots = photoMatches?.get(task.id);
     // Фото-пример миниатюрой справа: задачу узнают без чтения.
     const examplePhoto = simple && !isCompleted
       ? ((task as { examplePhotoUrls?: string[] | null }).examplePhotoUrls?.[0] ?? (task as { examplePhotoUrl?: string | null }).examplePhotoUrl ?? null)
@@ -377,6 +386,12 @@ export function GroupedTaskList(props: Props) {
                 <div className="task-badge review">
                   <Clock className="w-3.5 h-3.5" />
                   <span>{submittedLabel}</span>
+                </div>
+              )}
+              {sameShots && sameShots.length > 0 && (
+                <div className="task-badge photo-match" title={photoMatchHint(sameShots)} data-testid="task-photo-match">
+                  <Images className="w-3.5 h-3.5" aria-hidden />
+                  <span>Похожее фото</span>
                 </div>
               )}
               {isAdmin && showAssignee && task.workerId && (

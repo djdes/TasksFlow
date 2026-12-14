@@ -11,6 +11,7 @@
  */
 import type { PushConfig, PushMessage } from "@shared/push";
 import type { PushSubscriptionRow } from "@shared/schema";
+import { PHOTO_NOTE_SEPARATOR } from "@shared/photo-match";
 import { logger } from "../logger";
 import { apnsFromEnv, sendApns, type ApnsConfig, type ApnsPayload } from "./apns";
 import { pushStore, type PushStore } from "./store";
@@ -182,8 +183,20 @@ export function pendingCount() {
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
+/**
+ * Обрезать строку уведомления, не теряя приписку «⚠️ фото похоже…» в конце
+ * (shared/photo-match.ts): режется название задачи, а не предупреждение.
+ */
+export function clipItem(s: string, n: number): string {
+  const at = s.indexOf(PHOTO_NOTE_SEPARATOR);
+  if (at < 0 || s.length <= n) return clip(s, n);
+  const tail = s.slice(at);
+  const room = n - tail.length;
+  return room >= 12 ? `${clip(s.slice(0, at), room)}${tail}` : clip(s, n);
+}
+
 export function listBody(items: string[], max = 3): string {
-  const shown = items.slice(0, max).map((s) => clip(s, 60));
+  const shown = items.slice(0, max).map((s) => clipItem(s, 60));
   const rest = items.length - shown.length;
   return shown.join(" · ") + (rest > 0 ? ` и ещё ${rest}` : "");
 }
@@ -194,6 +207,6 @@ export function newTasksMessage(titles: string[]): PushMessage {
 }
 
 export function awaitingReviewMessage(items: string[]): PushMessage {
-  if (items.length === 1) return { title: "Ждёт проверки", body: clip(items[0], 120), url: "/admin/verification", tag: "verification" };
+  if (items.length === 1) return { title: "Ждёт проверки", body: clipItem(items[0], 120), url: "/admin/verification", tag: "verification" };
   return { title: `Ждут проверки: ${items.length}`, body: listBody(items), url: "/admin/verification", tag: "verification" };
 }

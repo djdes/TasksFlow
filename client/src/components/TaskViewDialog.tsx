@@ -32,6 +32,8 @@ import { useLocation } from "wouter";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useAwaitingVerification } from "@/hooks/use-verification-queue";
 import { isReviewTask } from "@/lib/task-classification";
+import { usePhotoMatches } from "@/hooks/use-photo-matches";
+import { PhotoMatchNote } from "@/components/PhotoMatchNote";
 
 interface TaskViewDialogProps {
   task: Task | null;
@@ -86,6 +88,9 @@ export function TaskViewDialog({
   const showReviewLink = open && canVerify && !!currentTask && !currentTask.isCompleted && isReviewTask(currentTask);
   const reviewQueue = useAwaitingVerification(showReviewLink);
   const reviewCount = reviewQueue.data?.length ?? 0;
+  // «Фото похоже на прежнее» — только тому, кто принимает задачи: сервер
+  // исполнителю пометок не отдаёт, а без права проверки и не спрашиваем.
+  const photoMatches = usePhotoMatches(open && canVerify);
 
   // Получаем массив фотографий из задачи
   const getPhotoUrls = (t: Task | null): string[] => {
@@ -497,6 +502,8 @@ export function TaskViewDialog({
               <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
             </button>
           )}
+
+          <PhotoMatchNote matches={photoMatches.get(currentTask.id)} checklist={checklist} />
 
           {/* Фото к задаче от руководителя: что и как сделать. Видно сразу, касание — во весь экран. */}
           {(currentTask as any).examplePhotoUrl && (

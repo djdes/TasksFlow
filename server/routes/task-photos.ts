@@ -12,6 +12,7 @@ import {
   setChecklistItemDone,
   setChecklistItemAnswer,
 } from "../services/task-photo";
+import { forgetPhotoFingerprints, syncExampleFingerprints } from "../photo-match";
 import {
   upload,
   requireAuth,
@@ -190,6 +191,7 @@ export function registerTaskPhotoRoutes(app: Express): void {
           : it,
       );
       const updatedTask = await storage.updateTask(taskId, { checklist: newChecklist });
+      forgetPhotoFingerprints(taskId, [url]);
 
       // Удаляем сам файл с диска (best-effort).
       const abs = resolveUploadAbs(url.replace(/^\/uploads\//, ""));
@@ -253,6 +255,8 @@ export function registerTaskPhotoRoutes(app: Express): void {
 
         // UPDATE успешен — новый файл принадлежит БД.
         needCleanup = false;
+        // Отпечаток нового примера; прежний забудется (server/photo-match).
+        syncExampleFingerprints(taskId, req.session.userId ?? null);
 
         // Best-effort cleanup ПРЕДЫДУЩЕГО example-photo только после
         // успешного UPDATE — иначе получим status update fail +
@@ -326,6 +330,7 @@ export function registerTaskPhotoRoutes(app: Express): void {
       if (!updatedTask) {
         return res.status(500).json({ message: "Ошибка обновления задачи" });
       }
+      syncExampleFingerprints(taskId);
 
       res.json({ success: true });
     } catch (err: any) {
@@ -391,6 +396,7 @@ export function registerTaskPhotoRoutes(app: Express): void {
         if (!updatedTask) {
           return res.status(500).json({ message: "Ошибка обновления задачи" });
         }
+        forgetPhotoFingerprints(taskId, [photoUrlToDelete]);
 
         return res.json({
           success: true,
@@ -421,6 +427,7 @@ export function registerTaskPhotoRoutes(app: Express): void {
       if (!updatedTask) {
         return res.status(500).json({ message: "Ошибка обновления задачи" });
       }
+      forgetPhotoFingerprints(taskId, [...currentPhotos, task.photoUrl]);
 
       res.json({ success: true, photoUrls: [] });
     } catch (err: any) {

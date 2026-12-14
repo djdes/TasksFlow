@@ -18,6 +18,7 @@ import {
 import { accessOf } from "../access";
 import { canAssignTo } from "@shared/roles";
 import { normalizeNewChecklist } from "@shared/checklist";
+import { exampleUrlsOf, syncExampleFingerprints } from "../photo-match";
 
 export type CreateTaskParams = {
   /** Уже провалидированный insertTaskSchema payload. */
@@ -93,6 +94,8 @@ export async function createTaskForActor({
     },
   });
 
+  // Фото-пример сразу в теле (API, интеграции) — отпечаток для защиты от повторов.
+  if (exampleUrlsOf(task).length > 0) syncExampleFingerprints(task.id, actor.kind === "apiKey" ? null : actor.userId);
   publishToCompany(task.companyId, { type: "tasks", taskId: task.id });
   safely(() => onTaskCreated(task, actor.kind === "apiKey" ? null : actor.userId));
   return task;

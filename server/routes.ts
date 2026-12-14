@@ -38,6 +38,7 @@ import { registerApiKeyRoutes } from "./routes/api-keys";
 import { registerWesetupRoutes } from "./routes/wesetup";
 import { registerAdminToolRoutes } from "./routes/admin-tools";
 import { registerBroadcastRoutes } from "./routes/broadcast";
+import { registerPhotoMatchRoutes } from "./routes/photo-matches";
 import { guardImpersonation, registerImpersonationRoutes } from "./impersonation";
 
 // Маршруты кабинета и API по разделам — server/routes/*.ts. Порядок вызовов ниже —
@@ -151,6 +152,9 @@ export async function registerRoutes(
   registerAdminToolRoutes(app);
 
   registerBroadcastRoutes(app);
+
+  // Пометки «фото похоже на прежнее» для тех, кто принимает задачи (server/photo-match).
+  registerPhotoMatchRoutes(app);
 
   // История выполнения и отчёты (server/history-routes.ts).
   registerHistoryRoutes(app, { requireAuthOrApiKey, getCompanyIdFromReq });

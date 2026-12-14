@@ -27,3 +27,8 @@ process.env.MYSQL_DATABASE ??= "tasksflow_test";
 // SESSION_SECRET — некоторые тесты также пытаются инстанцировать
 // session middleware. В dev fallback есть, но в production throw.
 process.env.SESSION_SECRET ??= "test-secret-do-not-use-in-prod-1234567890";
+
+// Защита от повторных фото (server/photo-match): в чужих тестах фоновые
+// отпечатки выключены и в базу не ходят. Тесты tests/photo-match*.test.ts
+// включают её сами и подменяют хранилище (configurePhotoMatch).
+process.env.PHOTO_MATCH_DISABLED ??= "1";

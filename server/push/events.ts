@@ -21,8 +21,10 @@ import { storage } from "../storage";
 import { logger } from "../logger";
 import { accessMap } from "../access";
 import { getPublicTasksflowBaseUrl } from "../public-urls";
-import { notifySoon } from "./index";
+import { clipItem, notifySoon } from "./index";
 import { nowOrMorning, soonOrMorning } from "./quiet";
+import { photoMatchNoteFor } from "../photo-match";
+import { alertReviewersInTelegram, telegramAlertDeps } from "../photo-match/alert";
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -121,15 +123,41 @@ export async function reviewersFor(task: Task, users: User[]): Promise<User[]> {
   });
 }
 
+/**
+ * «Ждёт проверки» проверяющим. Если фото похоже на присланное раньше или на
+ * фото-пример (server/photo-match), к строке дописывается «⚠️ фото похоже на
+ * присланное 12.11», а бот пишет об этом в Telegram. Исполнитель приписку
+ * не получает: он не среди проверяющих своей работы.
+ */
 export async function onTaskSubmitted(task: Task, submitterId: number | null) {
   if (!task.companyId) return;
   const users = await storage.getAllUsers(task.companyId);
-  const recipients = await reviewersFor(task, users);
+  const recipients = (await reviewersFor(task, users)).filter((u) => u.id !== submitterId && wants(u, "review"));
+  if (recipients.length === 0) return;
   const worker = task.workerId ? users.find((u) => u.id === task.workerId) : undefined;
   const who = worker?.name?.trim() || worker?.phone || null;
-  const item = who ? `${task.title} — ${who}` : task.title;
+  const base = who ? `${task.title} — ${who}` : task.title;
+  const note = await submittedPhotoNote(task);
+  // 255 — столько хранит ночная очередь (push_deferred.item): режем название, не приписку.
+  const flagged = note ? clipItem(`${base} · ${note}`, 255) : base;
+  // Исполнитель (админ проверяет и себя) приписку не получает никогда.
+  const warned = note ? recipients.filter((u) => u.id !== task.workerId) : [];
   for (const user of recipients) {
-    if (user.id !== submitterId && wants(user, "review")) await soonOrMorning("review", task, user.id, item);
+    await soonOrMorning("review", task, user.id, user.id === task.workerId ? base : flagged);
+  }
+  if (note && warned.length > 0) {
+    const deps = await telegramAlertDeps(task.companyId).catch(() => null);
+    if (deps) await alertReviewersInTelegram(warned, base, note, deps);
+  }
+}
+
+/** Приписка о похожем фото; любая ошибка — уведомление уходит без неё. */
+async function submittedPhotoNote(task: Task): Promise<string | null> {
+  try {
+    const company = task.companyId ? await storage.getCompanyById(task.companyId) : undefined;
+    return await photoMatchNoteFor(task, company?.timezone);
+  } catch {
+    return null;
   }
 }
 

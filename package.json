@@ -61,7 +61,9 @@
     "add-push-subscriptions": "tsx script/_add-push-subscriptions.ts",
     "add-billing": "tsx script/_add-billing.ts",
     "add-roles-notify": "tsx script/_add-roles-notify.ts",
-    "add-push-deferred": "tsx script/_add-push-deferred.ts"
+    "add-push-deferred": "tsx script/_add-push-deferred.ts",
+    "create-photo-fingerprints-table": "tsx script/create-photo-fingerprints-table.ts",
+    "backfill-photo-fingerprints": "tsx script/backfill-photo-fingerprints.ts"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",

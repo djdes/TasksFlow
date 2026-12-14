@@ -1,6 +1,7 @@
 import { QueryError } from "@/components/QueryError";
 import { PageSkeleton, ListSkeleton } from "@/components/PageSkeleton";
 import { PhotoViewer, type ViewerPhoto } from "@/components/PhotoViewer";
+import { PhotoMatchNote, photoMatchHint } from "@/components/PhotoMatchNote";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import {
@@ -14,6 +15,7 @@ import {
   ClipboardCheck,
   Expand,
   ImageOff,
+  Images,
   Inbox,
   ShieldCheck,
   Undo2,
@@ -25,6 +27,7 @@ import {
   useVerifyTask,
 } from "@/hooks/use-verification-queue";
 import { useUsers } from "@/hooks/use-users";
+import { usePhotoMatches } from "@/hooks/use-photo-matches";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { getUserInitials } from "@/lib/user-display";
@@ -58,6 +61,8 @@ export default function VerificationPage() {
   const { data: tasks = [], isLoading, isError, refetch } = useAwaitingVerification();
   const { data: users = [] } = useUsers();
   const verifyMut = useVerifyTask();
+  // Фото похоже на присланное раньше или на фото-пример — пометка проверяющему.
+  const photoMatches = usePhotoMatches(true, { poll: true });
   const { toast } = useToast();
 
   // Решённые скрываем сразу, не дожидаясь перезапроса очереди. Как только
@@ -104,6 +109,8 @@ export default function VerificationPage() {
 
   const photos = useMemo(() => (current ? collectTaskPhotos(current) : []), [current]);
   const examples = useMemo(() => (current ? getExamplePhotos(current) : []), [current]);
+  const currentMatches = current ? photoMatches.get(current.id) : undefined;
+  const flaggedUrls = useMemo(() => new Set((currentMatches ?? []).map((m) => m.photoUrl)), [currentMatches]);
 
   // После решения или выбора в очереди фокус и прокрутка переезжают на
   // заголовок новой текущей задачи (или пустого состояния).
@@ -313,6 +320,8 @@ export default function VerificationPage() {
 
               {current.description ? <p className="verify-review-desc">{current.description}</p> : null}
 
+              <PhotoMatchNote matches={currentMatches} checklist={current.checklist} />
+
               <div className="verify-compare" data-with-example={examples.length > 0 || undefined}>
                 {examples.length > 0 ? (
                   <figure className="verify-shot verify-shot--example">
@@ -334,6 +343,9 @@ export default function VerificationPage() {
                       aria-label="Открыть фото сотрудника на весь экран"
                     >
                       <img src={fact.url} alt={`Фото сотрудника: ${fact.label}`} />
+                      {flaggedUrls.has(fact.url) ? (
+                        <span className="verify-shot-flag"><Images aria-hidden="true" />Похожее фото</span>
+                      ) : null}
                       <span className="verify-shot-expand" aria-hidden="true"><Expand /></span>
                     </button>
                   ) : (
@@ -356,11 +368,13 @@ export default function VerificationPage() {
                       type="button"
                       className="verify-thumb"
                       aria-pressed={index === factIndex}
-                      aria-label={`${photo.label}: показать рядом с эталоном`}
+                      aria-label={`${photo.label}${flaggedUrls.has(photo.url) ? " (похожее фото)" : ""}: показать рядом с эталоном`}
+                      data-flagged={flaggedUrls.has(photo.url) || undefined}
                       onClick={() => setFactIndex(index)}
                       onDoubleClick={() => openFact(index)}
                     >
                       <img src={photo.url} alt="" loading="lazy" />
+                      {flaggedUrls.has(photo.url) ? <span className="verify-thumb-flag" aria-hidden="true"><Images /></span> : null}
                     </button>
                   ))}
                 </div>
@@ -477,6 +491,7 @@ export default function VerificationPage() {
                   const taskPhotos = collectTaskPhotos(task);
                   const thumb = taskPhotos[0]?.url;
                   const count = taskPhotos.length;
+                  const matches = photoMatches.get(task.id);
                   return (
                     <li key={task.id}>
                       <button
@@ -494,6 +509,12 @@ export default function VerificationPage() {
                           <span className="verify-queue-name">{task.title}</span>
                           <span className="verify-queue-worker">{workerOf(task).name}</span>
                         </span>
+                        {matches ? (
+                          <span className="verify-queue-flag" title={photoMatchHint(matches)} data-testid="verify-queue-flag">
+                            <Images aria-hidden="true" />
+                            <span className="sr-only">{photoMatchHint(matches)}</span>
+                          </span>
+                        ) : null}
                         {count > 0 ? (
                           <span className="verify-queue-count" aria-label={`фото: ${count}`}><Camera aria-hidden="true" />{count}</span>
                         ) : null}
