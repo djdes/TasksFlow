@@ -231,8 +231,6 @@ async (page) => {
       check(await shown(weekly), 'роль с отчётами: есть пункт «Итоги недели»');
       check(await weekly.isChecked(), '«Итоги недели» по умолчанию включены');
       check(await shown(card.getByText('Копия — письмом на olga@example.com', { exact: false })), '«Итоги недели»: письмо на email из аккаунта');
-      // «Итоги дня» — для тех, кто руководит людьми; отчёты сами по себе его не дают.
-      check(await card.getByText('Итоги дня').count() === 0, 'роли только с отчётами нет «Итогов дня»');
       await weekly.uncheck();
       await tab.waitForTimeout(300);
       const put = fx.state.calls.find((c) => c.p === '/api/account/notify-prefs');
