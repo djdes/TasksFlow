@@ -3,8 +3,9 @@ import { logger } from "../logger";
 
 /**
  * Реквизиты по ИНН — подсказки DaData (findById/party). Ключ — env
- * DADATA_API_KEY; без него кнопки «Заполнить по ИНН» нет. Любая ошибка
- * сервиса — понятный текст: реквизиты всегда можно ввести вручную.
+ * DADATA_API_KEY; без него кнопки «Заполнить по ИНН» нет, а коммерческое
+ * предложение с лендинга (server/proposal) печатает только ИНН. Любая
+ * ошибка сервиса — понятный текст: реквизиты всегда можно ввести вручную.
  */
 export const DADATA_PARTY_URL = "https://suggestions.dadata.ru/suggestions/api/4_1/rs/findById/party";
 const TIMEOUT_MS = 6000;
@@ -63,7 +64,11 @@ export function mapParty(inn: string, item: { value?: string; data?: PartyData }
   };
 }
 
-export async function lookupInn(apiKey: string, rawInn: string, fetchImpl: typeof fetch = fetch): Promise<InnLookupResult> {
+type PartyItem = { value?: string; data?: PartyData };
+type PartyFound = { ok: true; inn: string; item: PartyItem } | { ok: false; message: string };
+
+/** Запрос к DaData: первая (головная) организация по ИНН или понятный текст ошибки. */
+async function findParty(apiKey: string, rawInn: string, fetchImpl: typeof fetch): Promise<PartyFound> {
   const inn = rawInn.replace(/\s+/g, "");
   if (!isValidInn(inn)) return { ok: false, message: "Проверьте ИНН: 10 цифр у организации, 12 — у ИП" };
   const controller = new AbortController();
@@ -84,11 +89,38 @@ export async function lookupInn(apiKey: string, rawInn: string, fetchImpl: typeo
     const body = (await res.json()) as PartyResponse;
     const item = body.suggestions?.[0];
     if (!item) return { ok: false, message: "По этому ИНН ничего не нашли — проверьте его или заполните вручную" };
-    return mapParty(inn, item);
+    return { ok: true, inn, item };
   } catch (err) {
     logger.warn({ err: String(err) }, "[billing] DaData не ответила");
     return { ok: false, message: "Автозаполнение сейчас недоступно — заполните реквизиты вручную" };
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function lookupInn(apiKey: string, rawInn: string, fetchImpl: typeof fetch = fetch): Promise<InnLookupResult> {
+  const found = await findParty(apiKey, rawInn, fetchImpl);
+  return found.ok ? mapParty(found.inn, found.item) : found;
+}
+
+/** Организация для коммерческого предложения: полное название (как в ЕГРЮЛ/ЕГРИП), КПП и адрес. */
+export type PartyCard = { inn: string; name: string; kpp: string | null; address: string | null };
+
+export function mapPartyCard(inn: string, item: PartyItem): PartyCard | null {
+  const d = item.data ?? {};
+  const ip = d.type === "INDIVIDUAL" || inn.length === 12;
+  const name = clip(quotes(d.name?.full_with_opf || d.name?.short_with_opf || item.value || ""), 255);
+  if (!name) return null;
+  return {
+    inn: d.inn && /^\d+$/.test(d.inn) ? d.inn : inn,
+    name,
+    kpp: ip ? null : clip(d.kpp, 9),
+    address: clip(d.address?.unrestricted_value || d.address?.value, 500),
+  };
+}
+
+/** Карточка по ИНН; null — не нашли или DaData не ответила (тогда в КП просто ИНН). */
+export async function lookupPartyCard(apiKey: string, rawInn: string, fetchImpl: typeof fetch = fetch): Promise<PartyCard | null> {
+  const found = await findParty(apiKey, rawInn, fetchImpl);
+  return found.ok ? mapPartyCard(found.inn, found.item) : null;
 }

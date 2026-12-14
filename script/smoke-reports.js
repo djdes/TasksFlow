@@ -1,6 +1,7 @@
 // «История и отчёты» и «Расписание дня» на UI-превью: журнал дня с фото,
 // сводка с графиком и таблицей, клавиатура на графике, просмотр фото,
-// фильтр по человеку, CSV-ссылка, сохранение пояса и напоминаний.
+// фильтр по человеку, CSV-ссылка, сохранение пояса и напоминаний; ссылка
+// из «Итогов недели» (/reports?tab=summary&from=…&to=…) открывает сводку за неделю.
 // API подменён фикстурами — история и сводка сервера здесь не участвуют.
 async (page) => {
   const base = new URL(page.url()).origin;
@@ -51,6 +52,7 @@ async (page) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const puts = [];
+    const summaries = [];
     await page.route('**/uploads/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: svg((route.request().url().length * 37) % 360) }));
     await page.route('**/api/**', async (route) => {
       const url = new URL(route.request().url());
@@ -60,12 +62,13 @@ async (page) => {
       if (p === '/api/companies/me' && route.request().method() === 'PUT') { puts.push(JSON.parse(route.request().postData())); return route.fulfill({ json: company }); }
       if (p === '/api/companies/me') return route.fulfill({ json: company });
       if (p === '/api/history') { const day = url.searchParams.get('day') ?? TODAY; return route.fulfill({ json: { day, today: TODAY, timezone: 'Europe/Moscow', items: dayItems(day) } }); }
+      if (p === '/api/reports/summary') summaries.push(url.search);
       if (p === '/api/reports/summary') return route.fulfill({ json: summary(url.searchParams.get('from') ?? shift(TODAY, -6), url.searchParams.get('to') ?? TODAY) });
       if (p === '/api/events') return route.fulfill({ status: 204, body: '' });
       return route.fulfill({ json: [] });
     });
     if (theme === 'dark') await page.addInitScript(() => localStorage.setItem('theme', 'dark'));
-    return { context, page, errors, puts };
+    return { context, page, errors, puts, summaries };
   }
 
   for (const [label, viewport, theme] of [['desktop', { width: 1280, height: 900 }, 'light'], ['mobile', { width: 390, height: 844 }, 'light'], ['mobile-dark', { width: 390, height: 844 }, 'dark'], ['w360', { width: 360, height: 740 }, 'light']]) {
@@ -121,6 +124,49 @@ async (page) => {
     await context.close();
   }
 
+  // Ссылка из «Итогов недели»: сводка за прошлую неделю, кнопка периода с
+  // датами, CSV за ту же неделю; 360px без прокрутки (и неделя на стыке
+  // месяцев — самая длинная подпись); будущая неделя — 7 дней.
+  for (const [label, viewport, theme, from, to, chip, title] of [
+    ['w360', { width: 360, height: 740 }, 'light', '2026-09-28', '2026-10-04', '28 сен – 4 окт', '28 сентября – 4 октября'],
+    ['desktop', { width: 1280, height: 900 }, 'dark', '2026-10-12', '2026-10-18', '12–18 окт', '12–18 октября'],
+  ]) {
+    const { context, page, errors, summaries } = await open(viewport, theme);
+    await page.goto(base + `/reports?tab=summary&from=${from}&to=${to}`);
+    await page.getByText('По дням', { exact: true }).waitFor();
+    const week = page.getByRole('radio', { name: chip });
+    check(await week.getAttribute('aria-checked') === 'true', `${label}: week chip not checked`);
+    check(await week.getAttribute('title') === title, `${label}: week chip title ${await week.getAttribute('title')}`);
+    check(summaries.includes(`?from=${from}&to=${to}`), `${label}: summary requests ${summaries.join(' ')}`);
+    check(await page.locator('.report-column').count() === 7, `${label}: week chart columns`);
+    const csv = await page.getByRole('link', { name: /Excel/ }).getAttribute('href');
+    check(csv === `/api/reports/export.csv?from=${from}&to=${to}`, `${label}: week csv href ${csv}`);
+    const clipped = await page.locator('.reports-period').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+    check(clipped.length === 0, `${label}: period chip text clipped: ${clipped.join(', ')}`);
+    // #root режет горизонтальную прокрутку — меряем, не вылезло ли что-то за экран.
+    const sticking = await page.locator('.reports-panel').evaluate((panel) =>
+      [panel, ...panel.querySelectorAll('.reports-period, .reports-kpi, .reports-csv')].filter((el) => el.getBoundingClientRect().right > innerWidth + 0.5).map((el) => el.className));
+    check(sticking.length === 0, `${label}: sticks out of the screen: ${sticking.join(', ')}`);
+    const rows = await page.locator('.reports-period').evaluateAll((els) => Array.from(new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))));
+    // На телефоне неделя — второй строкой, на ПК все в одной.
+    check(rows.length === (viewport.width <= 640 ? 2 : 1), `${label}: period chip rows (${rows.join(',')})`);
+    await page.screenshot({ path: `output/playwright/reports-${label}-week-link.png`, fullPage: true });
+    await page.getByRole('radio', { name: '7 дней' }).click();
+    await page.waitForFunction(() => document.querySelector('.reports-csv')?.getAttribute('href')?.endsWith('from=2026-10-18&to=2026-10-24'));
+    check(await page.getByRole('radio', { name: chip }).count() === 1, `${label}: week chip stays to come back`);
+    check(errors.length === 0, `${label} week link errors: ${errors.join('; ')}`);
+    await context.close();
+  }
+  {
+    const { context, page, errors } = await open({ width: 390, height: 844 }, 'light');
+    await page.goto(base + '/reports?tab=summary&from=2026-10-26&to=2026-11-01');
+    await page.getByText('По дням', { exact: true }).waitFor();
+    check(await page.getByRole('radio', { name: '7 дней' }).getAttribute('aria-checked') === 'true', 'future week link: falls back to 7 days');
+    check(await page.locator('.reports-period').count() === 3, 'future week link: no week chip');
+    check(errors.length === 0, `future week link errors: ${errors.join('; ')}`);
+    await context.close();
+  }
+
   // Расписание дня в настройках.
   {
     const { context, page, errors, puts } = await open({ width: 1280, height: 1000 }, 'light');
@@ -173,5 +219,5 @@ async (page) => {
   }
 
   if (failures.length) throw new Error(failures.join('\n'));
-  return { checks: 'day journal (today/yesterday), summary 7/30 days, chart tooltip by hover and keyboard, photo viewer focus return, person filter, CSV link, schedule settings PUT with weekdays and quiet hours, schedule at 360 light/dark, 360/390/desktop, dark', failures };
+  return { checks: 'day journal (today/yesterday), summary 7/30 days, chart tooltip by hover and keyboard, photo viewer focus return, person filter, CSV link, weekly report link period (360, desktop dark, future week), schedule settings PUT with weekdays and quiet hours, schedule at 360 light/dark, 360/390/desktop, dark', failures };
 }

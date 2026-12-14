@@ -3,6 +3,7 @@ import { BlogIndex } from "./pages/BlogIndex";
 import { BlogArticle } from "./pages/BlogArticle";
 import { LegalPage } from "./pages/LegalPage";
 import { AppPage } from "./pages/AppPage";
+import { IndustriesIndex, IndustryPage } from "./pages/IndustryPage";
 import { NotFoundPage } from "./pages/NotFound";
 import { CookieNotice } from "./components/CookieNotice";
 import { DEFAULT_SITE, SiteProvider } from "./site";
@@ -22,6 +23,10 @@ function Page({ route, data }: { route: MatchedRoute; data: any }) {
       return <LegalPage data={data} />;
     case "app":
       return <AppPage data={data} />;
+    case "industries":
+      return <IndustriesIndex />;
+    case "industry":
+      return <IndustryPage slug={route.params.slug ?? ""} data={data} />;
     default:
       return <NotFoundPage />;
   }

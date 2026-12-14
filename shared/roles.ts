@@ -359,3 +359,12 @@ export function canGrantRole(
   if (p.viewReports && !(access.viewReports && access.reportScope === null)) return false;
   return true;
 }
+
+/**
+ * В «Отчётах» видит не только себя: всю компанию (админ, роль «Видит историю
+ * и отчёты») или своих людей (руководитель из WeSetup). Ему же приходят
+ * «Итоги недели» — по тем же людям (server/services/weekly-report.ts).
+ */
+export function seesTeamReports(access: Pick<UserAccess, "reportScope">): boolean {
+  return access.reportScope === null || access.reportScope.length > 1;
+}

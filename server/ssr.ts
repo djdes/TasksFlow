@@ -26,6 +26,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { loadRouteData, siteConfig } from "./public-data";
 import { getPublicTasksflowBaseUrl } from "./public-urls";
 import { LEGAL_DOCS } from "../client/src/public/legal";
+import { INDUSTRIES_PATH } from "../client/src/public/industries";
 
 export interface SsrModule {
   matchRoute: (pathname: string) => { key: string; params: Record<string, string> };
@@ -98,6 +99,9 @@ function registerRoutes(app: Express, handler: (req: Request, res: Response, nex
   for (const doc of LEGAL_DOCS) app.get(doc.path, handler);
   // Приложение для телефона: как поставить на Android и iPhone.
   app.get("/app", handler);
+  // Отрасли (client/src/public/industries.ts); неизвестная — 404 от SSR.
+  app.get(INDUSTRIES_PATH, handler);
+  app.get(`${INDUSTRIES_PATH}/:slug`, handler);
 }
 
 /** DEV: SSR через работающий Vite dev-сервер. Регистрация синхронная. */

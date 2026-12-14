@@ -21,6 +21,7 @@ import {
   stripSensitive,
 } from "./routes/common";
 import { registerBannerRoutes } from "./routes/banners";
+import { registerProposalRoutes } from "./routes/proposal";
 import { registerAuthRoutes } from "./routes/auth";
 import { registerQuickLoginRoutes } from "./routes/quick-login";
 import { registerUserLoginLinkRoutes } from "./routes/user-login-links";
@@ -73,6 +74,9 @@ export async function registerRoutes(
   });
 
   registerBannerRoutes(app);
+
+  // Коммерческое предложение с лендинга: публичный PDF со своим лимитом (server/routes/proposal.ts).
+  registerProposalRoutes(app);
 
   // Rate-limit login и публичные регистрационные endpoint'ы. Вход по
   // телефону защищён PIN с блокировкой аккаунта (server/pin-auth.ts),

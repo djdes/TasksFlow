@@ -3,7 +3,7 @@
 import type { Express } from "express";
 import { storage } from "../storage";
 import { api } from "@shared/routes";
-import { tasks } from "@shared/schema";
+import { tasks, type Task } from "@shared/schema";
 import { db } from "../db";
 import { eq } from "drizzle-orm";
 import { parseJournalLink } from "@shared/journal-link";
@@ -14,6 +14,23 @@ import { canReviewTask } from "@shared/roles";
 import { completeTaskForActor } from "../services/task-complete";
 import { requireAuthOrApiKey, actorFromReq, canActOnTask, getCompanyIdFromReq } from "./common";
 import { resolveWesetupTarget } from "./wesetup";
+import { recordAudit } from "../audit-log";
+
+/**
+ * «Вернули на доработку» — в audit_log (task.rejected): по нему «Итоги
+ * недели» считают возвраты (server/services/weekly-report.ts). workerId —
+ * чья задача, чтобы руководитель видел возвраты только своих людей.
+ * Фоном: журнал не должен мешать ответу.
+ */
+function recordReturned(task: Task, actorId: number | null, reason: string | null, source: "review" | "wesetup") {
+  void recordAudit({
+    companyId: task.companyId ?? null,
+    actorWorkerId: actorId,
+    taskId: task.id,
+    action: "task.rejected",
+    payload: { workerId: task.workerId ?? null, title: task.title, reason, source },
+  });
+}
 
 export function registerTaskStatusRoutes(app: Express): void {
   // Отметить задачу выполненной
@@ -94,6 +111,7 @@ export function registerTaskStatusRoutes(app: Express): void {
         verifiedAt: Math.floor(Date.now() / 1000),
       } as never);
       safely(() => onTaskRejected(task, reason));
+      recordReturned(task, req.session?.userId ?? null, reason, "wesetup");
       const fresh = await storage.getTask(taskId);
       return res.json(fresh ?? task);
     } catch (err: any) {
@@ -420,6 +438,7 @@ export function registerTaskStatusRoutes(app: Express): void {
         return res.json(fresh ?? task);
       }
       safely(() => onTaskRejected(task, reason));
+      recordReturned(task, verifierUserId || null, reason, "review");
       // Чистим submittedValues — задача отклонена, продавец будет
       // заполнять форму заново. Без этого при повторном /complete-with-
       // values старые значения «застряли» бы в submitted_values.
