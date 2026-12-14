@@ -16,6 +16,30 @@ import { getPublicTasksflowBaseUrl } from "./public-urls";
 import { LEGAL_DOCS } from "../client/src/public/legal";
 import { buildLlmsTxt } from "./llms-txt";
 import { indexNowKey } from "./indexnow";
+import { PROMO_VIDEO } from "../client/src/public/promo-video.generated";
+import { OVERVIEW_TAGLINE, OVERVIEW_WHAT, plain } from "../client/src/public/landing/overview-content";
+
+const xmlEscape = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * Видео-обзор главной в карте сайта (Google Video sitemap): робот узнаёт о ролике,
+ * не запуская плеер — файл на странице грузится только по клику (preload="none").
+ * Тексты — те же, что в JSON-LD (`promoVideoLd`).
+ */
+export function promoVideoSitemapTag(origin: string): string {
+  return (
+    `<video:video>` +
+    `<video:thumbnail_loc>${xmlEscape(origin + PROMO_VIDEO.poster)}</video:thumbnail_loc>` +
+    `<video:title>${xmlEscape(`Обзор TasksFlow: ${OVERVIEW_TAGLINE.toLowerCase()}`)}</video:title>` +
+    `<video:description>${xmlEscape(plain(OVERVIEW_WHAT))}</video:description>` +
+    `<video:content_loc>${xmlEscape(origin + PROMO_VIDEO.src)}</video:content_loc>` +
+    `<video:duration>${Math.round(PROMO_VIDEO.duration)}</video:duration>` +
+    `<video:publication_date>${PROMO_VIDEO.published}</video:publication_date>` +
+    `<video:family_friendly>yes</video:family_friendly>` +
+    `</video:video>`
+  );
+}
 
 export function setupPublicAssets(app: Express): void {
   // Обложка статьи: /og/:slug.svg — для страниц сайта, /og/:slug.png — для
@@ -60,8 +84,8 @@ export function setupPublicAssets(app: Express): void {
   app.get("/sitemap.xml", (req: Request, res: Response) => {
     const origin = getPublicTasksflowBaseUrl(req);
     const posts = getAllPosts();
-    const urls: { loc: string; priority: string; changefreq: string; lastmod?: string }[] = [
-      { loc: `${origin}/`, priority: "1.0", changefreq: "weekly" },
+    const urls: { loc: string; priority: string; changefreq: string; lastmod?: string; extra?: string }[] = [
+      { loc: `${origin}/`, priority: "1.0", changefreq: "weekly", extra: promoVideoSitemapTag(origin) },
       { loc: `${origin}/blog`, priority: "0.8", changefreq: "daily" },
       { loc: `${origin}/app`, priority: "0.6", changefreq: "monthly" },
       // Юридические документы: поисковики и проверяющие должны их находить.
@@ -84,13 +108,13 @@ export function setupPublicAssets(app: Express): void {
     ];
     const xml =
       `<?xml version="1.0" encoding="UTF-8"?>\n` +
-      `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+      `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n` +
       urls
         .map(
           (u) =>
             `  <url><loc>${u.loc}</loc>` +
             (u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : "") +
-            `<changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`,
+            `<changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority>${u.extra ?? ""}</url>`,
         )
         .join("\n") +
       `\n</urlset>\n`;
@@ -126,9 +150,10 @@ export function setupPublicAssets(app: Express): void {
  * (`Clean-param`): без неё `/?utm_source=tg` и `/?ysclid=…` (Яндекс дописывает
  * его к ссылкам из выдачи) — отдельные страницы-дубли в индексе. Google
  * директиву пропускает. Параметры, от которых зависит страница, сюда не класть.
+ * `t` — секунда видео-обзора (`/?t=41`, ссылки «ключевых моментов»): страница та же.
  */
 export const ROBOTS_CLEAN_PARAMS =
-  "utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&ysclid&gclid&fbclid&etext&_openstat";
+  "utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&ysclid&gclid&fbclid&etext&_openstat&t";
 
 export function buildRobotsTxt(origin: string): string {
   return (
