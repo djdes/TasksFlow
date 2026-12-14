@@ -32,7 +32,7 @@ import {
 import { newPinSchema } from "@shared/pin";
 import { getPublicTasksflowBaseUrl } from "../public-urls";
 import { accessWithApproval } from "../access";
-import { notifyPrefsSchema, parseNotifyPrefs } from "@shared/notify";
+import { notifyPrefsInputSchema, parseNotifyPrefs } from "@shared/notify";
 import { requireAuth, canResetPinByEmail } from "./common";
 
 export function registerAuthRoutes(app: Express): void {
@@ -309,10 +309,14 @@ export function registerAuthRoutes(app: Express): void {
   });
 
   // Личные настройки уведомлений: что присылать в push и Telegram и нужны
-  // ли письма о новых задачах (на email из «Моего аккаунта»).
+  // ли письма о новых задачах (на email из «Моего аккаунта»). Пункт, которого
+  // старый кабинет не прислал (weekly), остаётся как был сохранён.
   app.put("/api/account/notify-prefs", requireAuth, async (req, res) => {
     try {
-      const prefs = notifyPrefsSchema.parse(req.body);
+      const input = notifyPrefsInputSchema.parse(req.body);
+      const me = await storage.getUserById(req.session.userId!);
+      if (!me) return res.status(404).json({ message: "Пользователь не найден" });
+      const prefs = { ...parseNotifyPrefs(me.notifyPrefs), ...input };
       const updated = await storage.setUserNotifyPrefs(req.session.userId!, JSON.stringify(prefs));
       if (!updated) return res.status(404).json({ message: "Пользователь не найден" });
       res.json({ notify: parseNotifyPrefs(updated.notifyPrefs) });

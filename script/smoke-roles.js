@@ -4,7 +4,9 @@
 //  2) руководитель с ролью на телефоне 390px: «Сотрудники» без ролей, точек и
 //     тарифа, админа не трогает, «Руководителя» и админа не выдаёт;
 //  3) руководитель создаёт задачу со временем напоминания;
-//  4) «Мой аккаунт» → «Уведомления»: письма о новых задачах, тёмная тема 360px.
+//  4) «Мой аккаунт» → «Уведомления»: письма о новых задачах, тёмная тема 360px;
+//  5) «Итоги недели» в «Уведомлениях» — тому, кто видит отчёты всей компании,
+//     даже без прав руководителя; сотруднику пункта нет.
 // API подменён фикстурами — сервер и БД не участвуют.
 async (page) => {
   const base = new URL(page.url()).origin;
@@ -201,6 +203,7 @@ async (page) => {
       await card.getByRole('heading', { name: 'Уведомления' }).waitFor();
       check(await shown(card.getByText('На anna@example.com')), 'письма — на email сотрудника');
       check(await card.getByText('Задачи на проверку').count() === 0, 'сотруднику нет пункта «Задачи на проверку»');
+      check(await card.getByText('Итоги недели').count() === 0, 'сотруднику нет пункта «Итоги недели»');
       check(!(await card.getByRole('checkbox', { name: /Письма о новых задачах/ }).isChecked()), 'письма — по желанию, по умолчанию выключены');
       await card.getByRole('checkbox', { name: /Письма о новых задачах/ }).check();
       await tab.waitForTimeout(300);
@@ -215,6 +218,32 @@ async (page) => {
     }
   }
 
+  // ---------- 5. «Итоги недели»: роль только с отчётами, 390 ----------
+  {
+    const viewerAccess = access({ userId: 3, kind: 'role', roleId: 5, roleName: 'Отчёты', viewReports: true, taskScope: [3], reportScope: null });
+    const viewer = person(3, 'Ольга', { roleId: 5, access: viewerAccess, email: 'olga@example.com' });
+    const { context, tab, errors, fx } = await open(viewer, { width: 390, height: 844 });
+    try {
+      await tab.goto(base + '/account');
+      const card = tab.locator('#notifications');
+      await card.getByRole('heading', { name: 'Уведомления' }).waitFor();
+      const weekly = card.getByRole('checkbox', { name: /Итоги недели/ });
+      check(await shown(weekly), 'роль с отчётами: есть пункт «Итоги недели»');
+      check(await weekly.isChecked(), '«Итоги недели» по умолчанию включены');
+      check(await shown(card.getByText('Копия — письмом на olga@example.com', { exact: false })), '«Итоги недели»: письмо на email из аккаунта');
+      await weekly.uncheck();
+      await tab.waitForTimeout(300);
+      const put = fx.state.calls.find((c) => c.p === '/api/account/notify-prefs');
+      check(put?.body?.weekly === false && put?.body?.newTask === true && put?.body?.emailNewTask === false, `PUT notify-prefs: weekly выключен, остальное как было (${JSON.stringify(put?.body)})`);
+      check(await noOverflow(tab), 'аккаунт 390: горизонтальная прокрутка');
+      await card.scrollIntoViewIfNeeded();
+      await tab.screenshot({ path: `${shots}/roles-notify-weekly-390.png` });
+      check(errors.length === 0, `аккаунт роли с отчётами: ${errors.join('; ')}`);
+    } finally {
+      await context.close();
+    }
+  }
+
   if (failures.length) throw new Error(failures.join('\n'));
-  return { checks: 'roles panel preset + employee approval, add worker with position/role, lead 390 limits, task remind time, notify prefs dark 360', failures };
+  return { checks: 'roles panel preset + employee approval, add worker with position/role, lead 390 limits, task remind time, notify prefs dark 360, weekly report toggle 390', failures };
 }

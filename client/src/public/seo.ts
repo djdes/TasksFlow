@@ -12,6 +12,7 @@ import { PLANS } from "@shared/plans";
 import { landingFaqWithPrice } from "./landing-faq";
 import { OVERVIEW_TAGLINE, OVERVIEW_WHAT, plain } from "./landing/overview-content";
 import { PROMO_VIDEO } from "./promo-video.generated";
+import { INDUSTRIES, INDUSTRIES_LEAD, INDUSTRIES_PATH, INDUSTRIES_TITLE, INDUSTRY_BY_SLUG, industryPath } from "./industries";
 
 export const SITE_NAME = "TasksFlow";
 export const DEFAULT_DESCRIPTION =
@@ -354,6 +355,57 @@ export function buildHead(route: MatchedRoute, data: unknown, origin: string): s
           ]),
         ],
       });
+
+    case "industries": {
+      const url = `${origin}${INDUSTRIES_PATH}`;
+      return renderHead({
+        title: `${INDUSTRIES_TITLE} — TasksFlow`,
+        description: INDUSTRIES_LEAD,
+        canonical: url,
+        jsonLdBlocks: [
+          breadcrumbLd([
+            { name: "Главная", url: `${origin}/` },
+            { name: "Отрасли", url },
+          ]),
+          {
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            itemListElement: INDUSTRIES.map((it, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: it.name,
+              url: `${origin}${industryPath(it.slug)}`,
+            })),
+          },
+        ],
+      });
+    }
+
+    case "industry": {
+      const it = INDUSTRY_BY_SLUG.get(route.params.slug ?? "");
+      if (!it) {
+        return renderHead({
+          title: "Страница не найдена — TasksFlow",
+          description: "Страница не найдена.",
+          canonical: `${origin}/`,
+        });
+      }
+      const url = `${origin}${industryPath(it.slug)}`;
+      return renderHead({
+        title: it.title,
+        description: it.description,
+        canonical: url,
+        ogImage: `${origin}/og/otrasli-${it.slug}.png`,
+        jsonLdBlocks: [
+          breadcrumbLd([
+            { name: "Главная", url: `${origin}/` },
+            { name: "Отрасли", url: `${origin}${INDUSTRIES_PATH}` },
+            { name: it.name, url },
+          ]),
+          faqLd(it.faq.map((f) => ({ q: f.q, a: f.a }))),
+        ],
+      });
+    }
 
     default:
       return renderHead({

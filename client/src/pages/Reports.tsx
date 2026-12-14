@@ -15,6 +15,8 @@ import {
 import type { HistoryItem, HistoryStatus, PersonSummary } from "@shared/history";
 import { dayOfWeek, shiftDay, TIMEZONE_OPTIONS, utcOffsetLabel } from "@shared/day";
 import { checklistAnswers } from "@shared/checklist";
+import { seesTeamReports } from "@shared/roles";
+import { periodLabel, readPeriodParams } from "@shared/weekly-report";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useUsers } from "@/hooks/use-users";
@@ -33,9 +35,13 @@ import { isDemo } from "@/demo/demo-mode";
  * людям и дням за период, с выгрузкой в Excel. Прошлые дни приходят из
  * истории (её пишет ночной сброс), сегодняшний — из живых задач.
  * Сотрудник видит только себя, руководитель — своих, админ — всех.
+ * ?tab=summary&from=…&to=… открывает сводку за этот период — так ведут
+ * ссылки из «Итогов недели» (shared/weekly-report.ts).
  */
 type Tab = "day" | "summary";
-type Period = "7" | "30" | "month";
+/** link — период из адреса. */
+type Period = "7" | "30" | "month" | "link";
+type Range = { from: string; to: string };
 
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const WEEKDAYS = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
@@ -52,9 +58,16 @@ function dayMeta(day: string): string {
   return `${d} ${MONTHS[m - 1]}, ${WEEKDAYS[dayOfWeek(day)]}`;
 }
 
-function periodRange(period: Period, today: string): { from: string; to: string } {
+function periodRange(period: Period, today: string, link: Range | null): Range {
+  if (period === "link" && link) return link;
   if (period === "month") return { from: `${today.slice(0, 8)}01`, to: today };
-  return { from: shiftDay(today, period === "7" ? -6 : -29), to: today };
+  return { from: shiftDay(today, period === "30" ? -29 : -6), to: today };
+}
+
+/** Период из адреса — не дальше сегодня; целиком в будущем — как будто его нет. */
+function linkUpToToday(link: Range, today: string): Range | null {
+  if (link.from > today) return null;
+  return { from: link.from, to: link.to < today ? link.to : today };
 }
 
 const STATUS: Record<HistoryStatus, { label: string; icon: typeof CheckCircle2; tone: string }> = {
@@ -78,24 +91,27 @@ export default function Reports() {
   const search = useSearch();
   const { user, isLoading: authLoading } = useAuth();
   const permissions = usePermissions();
-  const [tabState, setTab] = useState<Tab>(() => (new URLSearchParams(search).get("tab") === "summary" ? "summary" : "day"));
+  const [link] = useState(() => readPeriodParams(search));
+  const [tabState, setTab] = useState<Tab>(() => (link || new URLSearchParams(search).get("tab") === "summary" ? "summary" : "day"));
   const [day, setDay] = useState<string | null>(null);
   const [workerId, setWorkerId] = useState<number | null>(null);
   const [locationId, setLocationId] = useState<number | null>(null);
-  const [period, setPeriod] = useState<Period>("7");
+  const [period, setPeriod] = useState<Period>(link ? "link" : "7");
   const [viewer, setViewer] = useState<{ photos: ViewerPhoto[]; index: number } | null>(null);
 
   // Выбор людей — если видна не только своя история: админ, роль «Видит
   // историю всей компании», руководитель из WeSetup (shared/roles.ts reportScope).
-  const reportScope = permissions.access?.reportScope;
-  const canPickPeople = !!user && (reportScope === null || (Array.isArray(reportScope) && reportScope.length > 1));
+  // Те же люди получают «Итоги недели».
+  const canPickPeople = !!user && !!permissions.access && seesTeamReports(permissions.access);
   // Сотрудник видит только себя: один журнал дня без сводки, вкладок и своего имени.
   const ownOnly = !!user && !user.isAdmin && !canPickPeople;
   const { data: users = [] } = useUsers();
   const { data: locations = [] } = useLocations(canPickPeople);
   const history = useHistoryDay(day, workerId, locationId);
   const today = history.data?.today ?? null;
-  const range = today ? periodRange(period, today) : null;
+  const linkRange = link && today ? linkUpToToday(link, today) : link;
+  const shownPeriod: Period = period === "link" && !linkRange ? "7" : period;
+  const range = today ? periodRange(shownPeriod, today, linkRange) : null;
   const tab: Tab = ownOnly ? "day" : tabState;
   const summary = useReportSummary(tab === "summary" ? range : null, workerId, locationId);
 
@@ -252,8 +268,9 @@ export default function Reports() {
           </section>
         ) : (
           <SummaryTab
-            period={period}
+            period={shownPeriod}
             onPeriod={setPeriod}
+            link={linkRange}
             range={range}
             today={today}
             summary={summary}
@@ -369,6 +386,7 @@ function PersonDay({ group, bare = false, onPhoto }: { group: Group; bare?: bool
 function SummaryTab({
   period,
   onPeriod,
+  link,
   range,
   today,
   summary,
@@ -378,7 +396,8 @@ function SummaryTab({
 }: {
   period: Period;
   onPeriod: (p: Period) => void;
-  range: { from: string; to: string } | null;
+  link: Range | null;
+  range: Range | null;
   today: string | null;
   summary: ReturnType<typeof useReportSummary>;
   workerId: number | null;
@@ -389,14 +408,29 @@ function SummaryTab({
   const totals = data?.totals;
   const base = totals ? totals.done + totals.missed : 0;
   const rate = totals && base > 0 ? Math.round((totals.done / base) * 100) : null;
+  const periods: { key: Period; title: string; full?: string }[] = [
+    { key: "7", title: "7 дней" },
+    { key: "30", title: "30 дней" },
+    { key: "month", title: "Этот месяц" },
+  ];
+  if (link) periods.push({ key: "link", title: periodLabel(link.from, link.to, { short: true }), full: periodLabel(link.from, link.to) });
 
   return (
     <section className="content-panel reports-panel" aria-labelledby="reports-summary-title" aria-busy={summary.isFetching || undefined}>
       <div className="reports-summary-head">
         <h2 id="reports-summary-title" className="sr-only">Сводка за период</h2>
         <div className="reports-periods" role="radiogroup" aria-label="Период">
-          {([["7", "7 дней"], ["30", "30 дней"], ["month", "Этот месяц"]] as const).map(([key, title]) => (
-            <button key={key} type="button" role="radio" aria-checked={period === key} className="reports-period" onClick={() => onPeriod(key)}>
+          {periods.map(({ key, title, full }) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={period === key}
+              title={full}
+              data-link={key === "link" || undefined}
+              className="reports-period"
+              onClick={() => onPeriod(key)}
+            >
               {title}
             </button>
           ))}

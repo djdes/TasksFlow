@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CLUSTERS } from "../clusters";
 import { LEGAL_DOCS } from "../legal";
+import { INDUSTRIES, INDUSTRIES_PATH, industryPath } from "../industries";
 import { COOKIE_SETTINGS_EVENT, hasAnalytics } from "../analytics";
 import { goToStart } from "../landing/start";
 import { useSite } from "../site";
@@ -22,7 +23,7 @@ export function Footer() {
   const year = 2026;
   return (
     <footer className="border-t border-border bg-muted/30">
-      <div className="max-w-6xl mx-auto px-4 py-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr]">
+      <div className="max-w-6xl mx-auto px-4 py-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1.2fr]">
         <div>
           <Logo className="mb-3" />
           <p className="text-sm text-muted-foreground max-w-xs">
@@ -48,6 +49,14 @@ export function Footer() {
           <li><a href="/#pricing" className={linkCls}>Тарифы</a></li>
           <li><a href="/app" className={linkCls}>Приложение для телефона</a></li>
           <li><a href="/login" className={linkCls}>Вход для сотрудников</a></li>
+        </Column>
+        <Column title="Отрасли">
+          {INDUSTRIES.map((it) => (
+            <li key={it.slug}>
+              <a href={industryPath(it.slug)} className={linkCls}>{it.name}</a>
+            </li>
+          ))}
+          <li><a href={INDUSTRIES_PATH} className={linkCls}>Все отрасли</a></li>
         </Column>
         <Column title="Блог">
           <li><a href="/blog" className={linkCls}>Все статьи</a></li>

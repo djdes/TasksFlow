@@ -55,6 +55,7 @@ export function Nav({ onLanding = false }: { onLanding?: boolean }) {
     { href: onLanding ? "#overview" : "/#overview", label: "Обзор" },
     { href: onLanding ? "#features" : "/#features", label: "Возможности" },
     { href: onLanding ? "#how" : "/#how", label: "Как работает" },
+    { href: "/otrasli", label: "Отрасли" },
     { href: "/blog", label: "Блог" },
     { href: onLanding ? "#pricing" : "/#pricing", label: "Тарифы" },
   ];
@@ -69,9 +70,9 @@ export function Nav({ onLanding = false }: { onLanding?: boolean }) {
           <Logo />
         </a>
 
-        <nav className="hidden md:flex items-center gap-7" aria-label="Разделы">
+        <nav className="hidden md:flex items-center gap-4 lg:gap-7" aria-label="Разделы">
           {links.map((l) => (
-            <a key={l.href} href={l.href} className="nav-underline text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+            <a key={l.href} href={l.href} className="nav-underline whitespace-nowrap text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
               {l.label}
             </a>
           ))}

@@ -1,5 +1,5 @@
 import { Check, CheckCircle2, ArrowRight, Sparkles, X } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { Nav } from "../components/Nav";
 import { useSite } from "../site";
 import { goToStart } from "../landing/start";
@@ -15,8 +15,12 @@ import { CompareSlider } from "../landing/CompareSlider";
 import { Overview } from "../landing/Overview";
 import { OVERVIEW_TAGLINE, OVERVIEW_TITLE, OVERVIEW_WHAT } from "../landing/overview-content";
 import { Rich } from "../landing/Rich";
+import { SectionHead } from "../landing/SectionHead";
+import { IndustryCards } from "../landing/IndustryCards";
+import { INDUSTRIES_PATH } from "../industries";
 import type { LandingData } from "../types";
 import { PLAN_FEATURES, PLANS, type PlanId } from "@shared/plans";
+import { ProposalCta } from "../landing/ProposalCta";
 import { LANDING_FAQ as FAQ, priceAnswer, promotionUntil } from "../landing-faq";
 import { DEFAULT_PRICES, formatRub, monthlyRate, promotionDiscountRub, type PlanPrice, type PricePromotion } from "@shared/billing";
 
@@ -76,16 +80,6 @@ function pricingCards(prices: readonly PlanPrice[], promotion: PricePromotion | 
 }
 
 const BUSINESS_SUBJECT = `TasksFlow ${PLANS.business.name}: подключение сети точек`;
-
-function SectionHead({ eyebrow, title, lead, align = "center" }: { eyebrow: string; title: ReactNode; lead?: ReactNode; align?: "center" | "left" }) {
-  return (
-    <div data-reveal className={`lp-head ${align === "left" ? "is-left" : ""}`}>
-      <span className="lp-eyebrow">{eyebrow}</span>
-      <h2 className="lp-title">{title}</h2>
-      {lead && <p className="lp-lead">{lead}</p>}
-    </div>
-  );
-}
 
 export function LandingPage({ data }: { data: LandingData | null }) {
   const featured = data?.featuredPosts ?? [];
@@ -200,6 +194,16 @@ export function LandingPage({ data }: { data: LandingData | null }) {
         </div>
       </section>
 
+      {/* ===== Отрасли: страницы со своими задачами и вопросами ===== */}
+      <section id="industries" className="max-w-6xl mx-auto px-4 pt-20 sm:pt-24">
+        <SectionHead
+          eyebrow="Отрасли"
+          title="Решения для отраслей"
+          lead={<>Типовые задачи, фотоотчёты и контроль — на примере вашей сферы. <a href={INDUSTRIES_PATH} className="text-primary font-semibold hover:underline whitespace-nowrap">Все отрасли</a></>}
+        />
+        <IndustryCards />
+      </section>
+
       {/* ===== Промо-баннер в контенте (если активен) ===== */}
       <div className="max-w-6xl mx-auto px-4 pt-14 empty:hidden">
         <ContentBanner />
@@ -246,6 +250,7 @@ export function LandingPage({ data }: { data: LandingData | null }) {
             </div>
           ))}
         </div>
+        <ProposalCta prices={prices} promotion={promotion} />
       </section>
 
       {/* ===== Блог-тизер ===== */}

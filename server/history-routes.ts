@@ -2,10 +2,9 @@ import type { Express, Request, RequestHandler } from "express";
 import { dayInZone, daysBetween, isDay, shiftDay, zoneOrDefault } from "@shared/day";
 import { storage } from "./storage";
 import { accessOf } from "./access";
-import { listHistory } from "./task-history-store";
-import type { HistoryItem } from "@shared/history";
-import { buildCsv, fromHistoryRow, oneOffItems, sortItems, summarize, todayItems } from "@shared/history-report";
+import { buildCsv, summarize } from "@shared/history-report";
 import { getPublicTasksflowBaseUrl } from "./public-urls";
+import { collectReportItems } from "./report-items";
 
 /**
  * История выполнения и отчёты.
@@ -17,6 +16,9 @@ import { getPublicTasksflowBaseUrl } from "./public-urls";
  * Видимость: админ, API-ключ и роль «Видит историю всей компании» — вся
  * компания, руководитель из WeSetup — свои сотрудники и он сам, сотрудник —
  * только он сам (shared/roles.ts).
+ *
+ * Записи за период собирает server/report-items.ts — тот же код считает
+ * «Итоги недели» (server/services/weekly-report.ts).
  */
 type Deps = {
   requireAuthOrApiKey: RequestHandler;
@@ -85,22 +87,6 @@ function readRange(scope: Scope, query: Request["query"]): { from: string; to: s
   return { from, to };
 }
 
-async function collect(scope: Scope, from: string, to: string, workerIds: number[] | null): Promise<HistoryItem[]> {
-  const items: HistoryItem[] = [];
-  const tasks = await storage.getTasks(scope.companyId);
-  if (from < scope.today) {
-    const lastPast = to < scope.today ? to : shiftDay(scope.today, -1);
-    const rows = await listHistory({ companyId: scope.companyId, from, to: lastPast, workerIds });
-    for (const row of rows) items.push(fromHistoryRow(row, scope.tz));
-    // Разовые задачи сброс не архивирует — они в tasks по дате выполнения.
-    items.push(...oneOffItems(tasks, scope.tz, from, lastPast, workerIds));
-  }
-  if (to >= scope.today) {
-    items.push(...todayItems(tasks, scope.tz, scope.today, workerIds));
-  }
-  return sortItems(items);
-}
-
 function handle(fn: (req: Request, res: import("express").Response) => Promise<unknown>): RequestHandler {
   return (req, res) => {
     fn(req, res).catch((err) => {
@@ -121,7 +107,7 @@ export function registerHistoryRoutes(app: Express, deps: Deps): void {
       const scope = await resolveScope(req, deps);
       const day = req.query.day === undefined ? scope.today : String(req.query.day);
       if (!isDay(day) || day > scope.today) throw new HttpError(400, "Неверная дата", "day");
-      const items = await collect(scope, day, day, await pickScope(scope, req.query));
+      const items = await collectReportItems(scope, day, day, await pickScope(scope, req.query));
       res.json({ day, today: scope.today, timezone: scope.tz, items });
     }),
   );
@@ -132,7 +118,7 @@ export function registerHistoryRoutes(app: Express, deps: Deps): void {
     handle(async (req, res) => {
       const scope = await resolveScope(req, deps);
       const { from, to } = readRange(scope, req.query);
-      const items = await collect(scope, from, to, await pickScope(scope, req.query));
+      const items = await collectReportItems(scope, from, to, await pickScope(scope, req.query));
       const users = await storage.getAllUsers(scope.companyId);
       res.json({ from, to, today: scope.today, timezone: scope.tz, ...summarize(items, users) });
     }),
@@ -144,7 +130,7 @@ export function registerHistoryRoutes(app: Express, deps: Deps): void {
     handle(async (req, res) => {
       const scope = await resolveScope(req, deps);
       const { from, to } = readRange(scope, req.query);
-      const items = await collect(scope, from, to, await pickScope(scope, req.query));
+      const items = await collectReportItems(scope, from, to, await pickScope(scope, req.query));
       const users = await storage.getAllUsers(scope.companyId);
       const base = getPublicTasksflowBaseUrl(req).replace(/\/+$/, "");
       const csv = buildCsv(items, users, (path) => (/^https?:\/\//.test(path) ? path : `${base}${path.startsWith("/") ? "" : "/"}${path}`));

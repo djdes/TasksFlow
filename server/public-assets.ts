@@ -14,6 +14,7 @@ import { coverSvg, coverPng } from "./og-cover";
 import { CLUSTERS } from "@shared/blog-clusters";
 import { getPublicTasksflowBaseUrl } from "./public-urls";
 import { LEGAL_DOCS } from "../client/src/public/legal";
+import { INDUSTRIES, INDUSTRIES_PATH, INDUSTRY_BY_SLUG, industryPath } from "../client/src/public/industries";
 import { buildLlmsTxt } from "./llms-txt";
 import { indexNowKey } from "./indexnow";
 
@@ -26,11 +27,13 @@ export function setupPublicAssets(app: Express): void {
     const wantPng = /\.png$/.test(file);
     const slug = file.replace(/\.(svg|png)$/, "");
     const post = getPost(slug);
+    // Обложка отрасли: /og/otrasli-<slug>.png — заголовок страницы отрасли.
+    const industry = slug.startsWith("otrasli-") ? INDUSTRY_BY_SLUG.get(slug.slice("otrasli-".length)) : undefined;
     const cover = {
-      title: post?.title || "Мониторинг производственных процессов",
-      cluster: post?.cluster || "upravlenie",
+      title: post?.title || industry?.h1 || "Мониторинг производственных процессов",
+      cluster: post?.cluster || (industry ? "otrasli" : "upravlenie"),
       // Неизвестный адрес — общая обложка: кэш не растёт от случайных slug.
-      slug: post ? slug : "default",
+      slug: post || industry ? slug : "default",
     };
     if (wantPng) {
       try {
@@ -64,6 +67,13 @@ export function setupPublicAssets(app: Express): void {
       { loc: `${origin}/`, priority: "1.0", changefreq: "weekly" },
       { loc: `${origin}/blog`, priority: "0.8", changefreq: "daily" },
       { loc: `${origin}/app`, priority: "0.6", changefreq: "monthly" },
+      // Отрасли: раздел и страница каждой отрасли.
+      { loc: `${origin}${INDUSTRIES_PATH}`, priority: "0.7", changefreq: "monthly" },
+      ...INDUSTRIES.map((it) => ({
+        loc: `${origin}${industryPath(it.slug)}`,
+        priority: "0.8",
+        changefreq: "monthly",
+      })),
       // Юридические документы: поисковики и проверяющие должны их находить.
       ...LEGAL_DOCS.map(({ slug }) => ({
         loc: `${origin}/${slug}`,

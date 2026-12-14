@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { auditLog } from "@shared/schema";
-import { eq, and, gt, inArray, desc } from "drizzle-orm";
+import { eq, and, gt, gte, lt, inArray, desc } from "drizzle-orm";
 
 /**
  * Audit log helper для TasksFlow.
@@ -126,6 +126,34 @@ export async function listAudit(args: {
     payload: r.payload ? safeJsonParse(r.payload) : null,
     createdAt: r.createdAt,
   }));
+}
+
+/**
+ * Возвраты на доработку за период (task.rejected: «Вернуть» в «На проверке» и
+ * возврат из WeSetup) — для «Итогов недели». workerId — чья была задача.
+ */
+export async function listTaskReturns(
+  companyId: number,
+  fromSec: number,
+  toSec: number,
+): Promise<Array<{ taskId: number | null; workerId: number | null }>> {
+  const rows = await db
+    .select({ taskId: auditLog.taskId, payload: auditLog.payload })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.companyId, companyId),
+        eq(auditLog.action, "task.rejected"),
+        gte(auditLog.createdAt, fromSec),
+        lt(auditLog.createdAt, toSec),
+      ),
+    )
+    .limit(5000);
+  return rows.map((r) => {
+    const payload = r.payload ? safeJsonParse(r.payload) : null;
+    const workerId = payload && typeof payload === "object" ? (payload as { workerId?: unknown }).workerId : null;
+    return { taskId: r.taskId, workerId: typeof workerId === "number" ? workerId : null };
+  });
 }
 
 function safeJsonParse(s: string): unknown {

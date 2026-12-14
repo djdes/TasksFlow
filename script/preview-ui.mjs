@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
-import { render } from '../dist/server/entry-server.js';
+import { INDUSTRY_BY_SLUG, render } from '../dist/server/entry-server.js';
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const assets = path.join(project, 'dist/public');
@@ -31,6 +31,19 @@ app.get('/app', async (_req, res, next) => {
       ios: { appStoreUrl: null, testflightUrl: null },
     };
     await ssr(res, '/app', { info, qrSvg: await QRCode.toString(url, { type: 'svg', margin: 0 }), url });
+  } catch (error) { next(error); }
+});
+// Отрасли: статьи по теме — из front matter content/blog, как их отдаёт сервер.
+async function postMeta(slug) {
+  const md = await fs.readFile(path.join(project, 'content/blog', `${slug}.md`), 'utf8');
+  const field = (key) => (md.match(new RegExp(`^${key}:\\s*"?(.*?)"?\\s*$`, 'm')) || [])[1] || '';
+  return { slug, title: field('title'), description: field('description'), date: field('date'), cluster: field('cluster'), tags: [], readingMins: 5 };
+}
+app.get(['/otrasli', '/otrasli/:slug'], async (req, res, next) => {
+  try {
+    const it = req.params.slug ? INDUSTRY_BY_SLUG.get(req.params.slug) : null;
+    if (req.params.slug && !it) res.status(404);
+    await ssr(res, req.path, it ? { related: await Promise.all(it.related.map(postMeta)) } : null);
   } catch (error) { next(error); }
 });
 app.use('/api', (_req, res) => res.status(503).json({ message: 'UI preview: use browser API fixtures.' }));

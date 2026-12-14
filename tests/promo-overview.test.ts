@@ -44,6 +44,16 @@ const RICH_TEXTS = [
 const expectRich = (html: string, text: string) => {
   for (const p of richParts(text)) expect(html).toContain(p.bold ? `<strong>${p.text}</strong>` : p.text);
 };
+/** Ширина и высота видеодорожки MP4 — из её tkhd (числа 16.16). */
+const mp4Size = (buf: Buffer): [number, number] | null => {
+  for (let i = buf.indexOf("tkhd"); i >= 0; i = buf.indexOf("tkhd", i + 4)) {
+    const at = i + 4 + (buf[i + 4] === 1 ? 88 : 76);
+    const w = buf.readUInt32BE(at) / 65536;
+    const h = buf.readUInt32BE(at + 4) / 65536;
+    if (w && h) return [w, h];
+  }
+  return null;
+};
 const sha10 = (...files: string[]) => {
   const h = createHash("sha256");
   for (const f of files) h.update(fs.readFileSync(f));
@@ -72,6 +82,27 @@ describe("промо-файлы и их версии", () => {
     const loop = fs.statSync(fileOf(PROMO_VIDEO.loop)).size;
     expect(loop).toBeLessThan(400 * 1024);
     expect(Math.abs(loop / 1024 - PROMO_VIDEO.loopKb)).toBeLessThan(1);
+  });
+
+  it("вертикальные ролики 9:16: 1080×1920, лёгкие, заголовок — коротко и по-деловому", () => {
+    const code = fs.readFileSync(path.join(__dirname, "../script/promo/video.mjs"), "utf8");
+    const block = code.match(/const SHORTS = \[([\s\S]*?)\n\];/)?.[1] ?? "";
+    const ids = [...block.matchAll(/id: '([a-z-]+)'/g)].map((m) => m[1]);
+    expect(ids).toEqual(["photo", "reminders", "journals"]);
+    for (const id of ids) {
+      const file = path.join(PUBLIC, "promo", `tasksflow-short-${id}.mp4`);
+      expect(fs.existsSync(file), file).toBe(true);
+      const buf = fs.readFileSync(file);
+      expect(buf.length, file).toBeLessThan(4 * 1024 * 1024);
+      expect(mp4Size(buf), file).toEqual([1080, 1920]);
+    }
+    // Две строки над устройством; без премии, WeSetup и разговорного тона.
+    const hooks = [...block.matchAll(/hook: '([^']+)'/g)].map((m) => m[1].replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " "));
+    expect(hooks).toHaveLength(ids.length);
+    for (const h of hooks) {
+      expect(h.length, h).toBeLessThanOrEqual(50);
+      expect(h, h).not.toMatch(/преми|WeSetup|проверишь|знакомо\?/i);
+    }
   });
 
   it("снимки интерфейса: светлый и тёмный, полный и малый вариант, ?v= — хэш файла", () => {

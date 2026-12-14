@@ -237,11 +237,24 @@ describe("личные уведомления", () => {
   it("сохраняются полным набором; неполный — 400", async () => {
     storage.setUserNotifyPrefs.mockImplementation(async (_id: number, prefs: string) => ({ ...WORKER, notifyPrefs: prefs }));
     const app = await buildApp(WORKER.id);
-    const prefs = { newTask: true, reminders: false, review: true, verdict: true, digest: true, emailNewTask: false };
+    const prefs = { newTask: true, reminders: false, review: true, verdict: true, digest: true, emailNewTask: false, weekly: false };
     const r = await request(app).put("/api/account/notify-prefs").send(prefs);
     expect(r.status).toBe(200);
     expect(r.body.notify).toEqual(prefs);
     expect((await request(app).put("/api/account/notify-prefs").send({ newTask: true })).status).toBe(400);
+  });
+
+  it("кабинет до выкладки «Итогов недели» не присылает weekly — сохранённое значение остаётся", async () => {
+    const saved = { newTask: true, reminders: true, review: true, verdict: true, digest: true, emailNewTask: false, weekly: false };
+    storage.getUserById.mockImplementation(async (id: number) =>
+      id === WORKER.id ? { ...WORKER, notifyPrefs: JSON.stringify(saved) } : people.find((u) => u.id === id),
+    );
+    storage.setUserNotifyPrefs.mockImplementation(async (_id: number, prefs: string) => ({ ...WORKER, notifyPrefs: prefs }));
+    const old = { newTask: true, reminders: false, review: true, verdict: true, digest: true, emailNewTask: true };
+    const r = await request(await buildApp(WORKER.id)).put("/api/account/notify-prefs").send(old);
+    expect(r.status).toBe(200);
+    expect(r.body.notify).toEqual({ ...old, weekly: false });
+    expect(JSON.parse(storage.setUserNotifyPrefs.mock.calls[0][1])).toEqual({ ...old, weekly: false });
   });
 });
 

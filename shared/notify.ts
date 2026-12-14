@@ -138,11 +138,13 @@ export function daysLabel(days: readonly number[]): string {
 // ---------------------------------------------------------------------------
 // Личные настройки уведомлений (users.notify_prefs). Действуют на все
 // каналы: push на устройствах и Telegram; письма — отдельным пунктом.
+// «Итоги недели» (weekly) — исключение: один пункт на Telegram, push и
+// письмо (server/services/weekly-report.ts).
 
-export type NotifyPrefKey = "newTask" | "reminders" | "review" | "verdict" | "digest" | "emailNewTask";
+export type NotifyPrefKey = "newTask" | "reminders" | "review" | "verdict" | "digest" | "emailNewTask" | "weekly";
 export type NotifyPrefs = Record<NotifyPrefKey, boolean>;
 
-export const NOTIFY_PREF_KEYS: readonly NotifyPrefKey[] = ["newTask", "reminders", "verdict", "review", "digest", "emailNewTask"];
+export const NOTIFY_PREF_KEYS: readonly NotifyPrefKey[] = ["newTask", "reminders", "verdict", "review", "digest", "weekly", "emailNewTask"];
 
 /**
  * По умолчанию включены уведомления на устройства и в Telegram — человек сам
@@ -157,16 +159,23 @@ export const DEFAULT_PREFS: NotifyPrefs = {
   verdict: true,
   digest: true,
   emailNewTask: false,
+  // Раз в неделю и только руководителю — письмо здесь не спам.
+  weekly: true,
 };
 
-/** Подписи и кому пункт нужен: review и digest — тем, кто проверяет и руководит. */
-export const NOTIFY_PREF_TEXT: Record<NotifyPrefKey, { title: string; hint: string; managersOnly?: boolean }> = {
+/**
+ * Подписи и кому пункт нужен: review и digest — тем, кто проверяет и
+ * руководит; weekly — тем, кто в «Отчётах» видит не только себя
+ * (shared/roles.ts seesTeamReports).
+ */
+export const NOTIFY_PREF_TEXT: Record<NotifyPrefKey, { title: string; hint: string; managersOnly?: boolean; reportsOnly?: boolean }> = {
   newTask: { title: "Новые задачи", hint: "Когда вам поставили задачу" },
   reminders: { title: "Напоминания", hint: "Утренняя сводка, вечернее «что осталось» и время, заданное в задаче" },
   verdict: { title: "Проверка моих задач", hint: "Задачу приняли или вернули на доработку" },
   review: { title: "Задачи на проверку", hint: "Сотрудник отметил задачу — пора принять или вернуть", managersOnly: true },
   digest: { title: "Итоги дня", hint: "Вечером: сколько сделано и что осталось у ваших людей", managersOnly: true },
   emailNewTask: { title: "Письма о новых задачах", hint: "На email из блока «Email» ниже" },
+  weekly: { title: "Итоги недели", hint: "В начале недели: доля задач в срок, лучшие и кому нужно внимание", reportsOnly: true },
 };
 
 export const notifyPrefsSchema = z.object({
@@ -176,7 +185,15 @@ export const notifyPrefsSchema = z.object({
   verdict: z.boolean(),
   digest: z.boolean(),
   emailNewTask: z.boolean(),
+  weekly: z.boolean(),
 });
+
+/**
+ * Что присылает кабинет. Пункты, появившиеся позже (weekly), необязательны:
+ * кабинет, открытый до выкладки, их не знает, и сервер оставляет
+ * сохранённое значение (routes/auth.ts).
+ */
+export const notifyPrefsInputSchema = notifyPrefsSchema.partial({ weekly: true });
 
 /** Из БД: пусто — по умолчанию, неизвестные пункты — по умолчанию по одному. */
 export function parseNotifyPrefs(raw: string | null | undefined): NotifyPrefs {
