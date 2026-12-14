@@ -4,7 +4,8 @@ import { publishToCompany } from "./live-events";
 import { getPublicTasksflowBaseUrl } from "./public-urls";
 import { runDueResets } from "./services/daily-reset";
 import { runReminders } from "./services/reminders";
-import { reminderSender, reminderStore } from "./reminders-runtime";
+import { runWeeklyReports } from "./services/weekly-report";
+import { reminderSender, reminderStore, weeklySender, weeklyStore } from "./reminders-runtime";
 import { pushConfig, sendToUsers } from "./push";
 import { deferStore, flushDeferred } from "./push/quiet";
 import { photoRetentionDays, pruneHistoryPhotos, resetStore } from "./task-history-store";
@@ -13,6 +14,7 @@ import { photoRetentionDays, pruneHistoryPhotos, resetStore } from "./task-histo
  * Раз в минуту, по местному времени каждой компании:
  *   • сброс повторяющихся задач в полночь с переносом дня в историю;
  *   • напоминания и итоги дня в Telegram (если бот запущен) и push;
+ *   • в начале недели — «Итоги недели» руководителям (Telegram, push, письмо);
  *   • утром — push, накопленные за ночь (тихие часы компании);
  *   • раз в сутки — удаление фото старше PHOTO_RETENTION_DAYS, если задан;
  *   • раз в 10 минут — оплата: предупреждения и автосписания (server/billing).
@@ -53,6 +55,18 @@ export async function dailyTick(now: number = Math.floor(Date.now() / 1000)): Pr
         onError: (companyId, err) => logger.error({ err, companyId }, "[reminders] рассылка не прошла"),
       });
       for (const run of runs) if (run.sent > 0) logger.info(run, "[reminders] отправлено");
+    }
+
+    // Итоги недели — после утренней сводки; письмо уходит и без Telegram и
+    // push. Свой try: сбой итогов не должен задержать остальное в тике.
+    try {
+      const weekly = await runWeeklyReports(weeklyStore, weeklySender(runtime, pushOn), now, {
+        baseUrl: getPublicTasksflowBaseUrl(),
+        onError: (companyId, err) => logger.error({ err, companyId }, "[weekly] итоги недели не разосланы"),
+      });
+      for (const run of weekly) logger.info(run, "[weekly] итоги недели");
+    } catch (err) {
+      logger.error({ err }, "[weekly] итоги недели не прошли");
     }
 
     // Ночь кончилась — накопленные за ночь уведомления (server/push/quiet.ts).

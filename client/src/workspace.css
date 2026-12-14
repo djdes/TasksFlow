@@ -971,6 +971,9 @@ html[data-contrast="high"] :is(.page-screen .content-panel, .page-sections > sec
 @media (max-width: 640px) {
   .reports-toolbar { align-items: stretch; }
   .reports-tabs { width: 100%; } .reports-tab { flex: 1; }
+  /* Неделя из «Итогов недели» — второй строкой во всю ширину: даты на стыке месяцев длинные. */
+  .reports-periods { width: 100%; flex-wrap: wrap; } .reports-period { flex: 1 1 auto; padding: 0 8px; white-space: nowrap; }
+  .reports-period[data-link] { flex-basis: 100%; }
   .reports-person, .reports-select { width: 100%; }
   .reports-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reports-kpi-value { font-size: 21px; }

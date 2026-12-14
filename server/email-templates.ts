@@ -145,3 +145,59 @@ export function renderNoticeEmail(notice: NoticeEmail): { subject: string; html:
     (notice.button ? button(escapeHtml(notice.button.url), escapeHtml(notice.button.label)) : "");
   return { subject: notice.subject, html: layout(inner, notice.footer ? escapeHtml(notice.footer) : NOTICE_FOOTER) };
 }
+
+/**
+ * Письмо-отчёт («Итоги недели»): заголовок, крупные показатели, разделы со
+ * строками «имя — значение» и кнопка в кабинет. Весь текст — обычный,
+ * экранируется здесь.
+ */
+export interface ReportEmail {
+  subject: string;
+  heading: string;
+  /** Строка под заголовком: период, чьи сотрудники. */
+  lead?: string;
+  stats: { label: string; value: string; note?: string }[];
+  sections: { title: string; rows: { label: string; value: string }[] }[];
+  button?: { url: string; label: string };
+  footer: string;
+}
+
+export function renderReportEmail(report: ReportEmail): { subject: string; html: string } {
+  const cell = `padding:10px 0;border-bottom:1px solid ${BORDER};font-size:15px;line-height:1.4;`;
+  const stats = report.stats
+    .map(
+      (s) => `
+      <tr>
+        <td style="${cell}color:${INK};">${escapeHtml(s.label)}${
+          s.note ? `<br><span style="color:${MUTED};font-size:13px;">${escapeHtml(s.note)}</span>` : ""
+        }</td>
+        <td style="${cell}text-align:right;color:${INK};font-size:20px;font-weight:700;white-space:nowrap;vertical-align:top;">${escapeHtml(s.value)}</td>
+      </tr>`,
+    )
+    .join("");
+  const sections = report.sections
+    .filter((s) => s.rows.length > 0)
+    .map(
+      (s) => `
+    <h2 style="font-size:16px;color:${INK};margin:24px 0 4px;">${escapeHtml(s.title)}</h2>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${s.rows
+      .map(
+        (r) => `
+      <tr>
+        <td style="${cell}color:${INK};">${escapeHtml(r.label)}</td>
+        <td style="${cell}text-align:right;color:${INK};white-space:nowrap;">${escapeHtml(r.value)}</td>
+      </tr>`,
+      )
+      .join("")}
+    </table>`,
+    )
+    .join("");
+  const inner =
+    `<h1 style="font-size:22px;color:${INK};margin:0 0 4px;">${escapeHtml(report.heading)}</h1>` +
+    (report.lead ? `<p style="font-size:14px;color:${MUTED};margin:0 0 12px;">${escapeHtml(report.lead)}</p>` : "") +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${stats}
+    </table>` +
+    sections +
+    (report.button ? button(escapeHtml(report.button.url), escapeHtml(report.button.label)) : "");
+  return { subject: report.subject, html: layout(inner, escapeHtml(report.footer)) };
+}
