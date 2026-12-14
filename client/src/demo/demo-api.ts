@@ -10,6 +10,7 @@ import { buildCsv, fromHistoryRow, sortItems, summarize, todayItems } from "@sha
 import type { HistoryItem } from "@shared/history";
 import { createDemoState, DEMO_TZ, type DemoState } from "./demo-data";
 import { exitDemo } from "./demo-mode";
+import { PHOTO_MATCHES_PATH, photoMatchText, type PhotoMatch, type PhotoMatchesResponse } from "@shared/photo-match";
 
 /**
  * API демо-кабинета прямо в браузере: перехватываем fetch к /api/* и
@@ -504,8 +505,50 @@ async function route(method: string, url: URL, rawBody: BodyInit | null | undefi
   if (path === "/api/wesetup/health") return { json: { ok: false, message: "В демо WeSetup не подключён" } };
   if (path === "/api/wesetup/links") return { json: { links: [] } };
 
+  // Пометки «фото похоже на прежнее» — объект, а не список.
+  if (path === PHOTO_MATCHES_PATH) return { json: demoPhotoMatches() };
+
   // Остальное (приглашения, ключи): пустые списки, без ошибок.
   return method === "GET" ? { json: [] } : { json: { ok: true } };
+}
+
+/**
+ * «Фото похоже на прежнее» (server/photo-match): в демо — у первой задачи
+ * «На проверке» с фото, совпадение с её же снимком из истории. Пометка
+ * держится, пока это фото у задачи; сотрудник её не видит.
+ */
+let demoFlagTaskId: number | null | undefined;
+function demoPhotoMatches(): PhotoMatchesResponse {
+  if (!isAdmin()) return { matches: [] };
+  if (demoFlagTaskId === undefined) {
+    demoFlagTaskId = state.tasks.find((t) => t.verificationStatus === "submitted" && (t.photoUrls?.length ?? 0) > 0)?.id ?? null;
+  }
+  const task = demoFlagTaskId === null ? undefined : findTask(demoFlagTaskId);
+  const photoUrl = task?.photoUrls?.[0];
+  if (!task || !photoUrl) return { matches: [] };
+  const rows = state.history.filter((h) => h.taskId === task.id && h.photoUrls && h.completedAt);
+  const same = rows.filter((h) => (JSON.parse(h.photoUrls!) as string[])[0] === photoUrl);
+  const prev = same[same.length - 1] ?? rows[rows.length - 1];
+  const worker = state.users.find((u) => u.id === (prev?.workerId ?? task.workerId));
+  const previous: PhotoMatch["previous"] = {
+    photoUrl: prev ? (JSON.parse(prev.photoUrls!) as string[])[0] ?? photoUrl : photoUrl,
+    at: prev?.completedAt ?? now() - 3 * 86_400,
+    taskId: task.id,
+    taskTitle: task.title,
+    userName: worker?.name ?? null,
+    sameTask: true,
+  };
+  const match: PhotoMatch = {
+    taskId: task.id,
+    itemId: null,
+    photoUrl,
+    at: now() - 1800,
+    kind: "result",
+    distance: 0,
+    previous,
+    text: photoMatchText({ kind: "result", previous }, DEMO_TZ),
+  };
+  return { matches: [match] };
 }
 
 let installed = false;
@@ -535,6 +578,7 @@ export function installDemoApi(): void {
 
 export function resetDemo(): void {
   state = createDemoState();
+  demoFlagTaskId = undefined;
   demoRoles = [];
   demoEmployeeApproval = false;
   demoNotify = { ...DEFAULT_PREFS };

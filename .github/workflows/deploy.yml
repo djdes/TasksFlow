@@ -297,6 +297,9 @@ jobs:
             # Должностная инструкция → задачи: код читает таблицу в «Сотрудниках»
             # и на фоновом тике — обязательный шаг.
             npm run create-job-descriptions-table
+            # Защита от повторных фото: отпечатки снимков (server/photo-match).
+            # Без таблицы фото принимаются без пометок, но шаг обязательный.
+            npm run create-photo-fingerprints-table
 
             echo ">>> build (в dist.next, рабочий dist не трогаем)"
             # Раньше npm run build первым делом удалял dist: на время сборки

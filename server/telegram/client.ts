@@ -173,6 +173,8 @@ export class TelegramClient {
     reply_markup?: TgReplyMarkup;
     reply_to_message_id?: number;
     disable_web_page_preview?: boolean;
+    /** Без звука — ночью (тихие часы компании). */
+    disable_notification?: boolean;
   }): Promise<TgMessage> {
     return this.call<TgMessage>("sendMessage", {
       disable_web_page_preview: true,

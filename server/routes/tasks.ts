@@ -8,6 +8,7 @@ import { mergeChecklistProgress } from "@shared/checklist";
 import { isTaskServiceError } from "../services/task-actor";
 import { createTaskForActor } from "../services/task-create";
 import { BalanceReversalError, removeTask } from "../services/task-delete";
+import { syncExampleFingerprints } from "../photo-match";
 import { accessOf, accessWithApproval } from "../access";
 import { reviewersFor } from "../push/events";
 import type { TaskReviewers } from "@shared/reviewers";
@@ -279,6 +280,10 @@ export function registerTaskRoutes(app: Express): void {
       const task = await storage.updateTask(Number(req.params.id), input);
       if (!task) {
         return res.status(404).json({ message: 'Задача не найдена' });
+      }
+      // Поменялись фото-примеры — отпечатки для защиты от повторов (server/photo-match).
+      if (input.examplePhotoUrl !== undefined || input.examplePhotoUrls !== undefined) {
+        syncExampleFingerprints(task.id, req.apiKey ? null : req.session?.userId ?? null);
       }
       res.json(task);
     } catch (err: any) {
