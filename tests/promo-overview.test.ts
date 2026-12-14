@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { PROMO_VIDEO } from "../client/src/public/promo-video.generated";
 import { PROMO_SHOTS } from "../client/src/public/promo-shots.generated";
 import { PROMO_LEAFLET } from "../client/src/public/promo-leaflet.generated";
-import { chapterAt, clock, pickVideoSrc } from "../client/src/public/landing/PromoVideo";
+import { canPlayLoop, chapterAt, clock, pickVideoSrc, startFromUrl } from "../client/src/public/landing/PromoVideo";
 import {
   OVERVIEW_ROLES,
   OVERVIEW_TAGLINE,
@@ -24,7 +24,7 @@ import {
   plain,
   richParts,
 } from "../client/src/public/landing/overview-content";
-import { promoVideoLd } from "../client/src/public/seo";
+import { promoVideoClips, promoVideoLd } from "../client/src/public/seo";
 import { SETAP, SETAP_SITE, setap } from "../script/promo/setap";
 import { render } from "../client/src/public/entry-server";
 
@@ -51,9 +51,9 @@ const sha10 = (...files: string[]) => {
 };
 
 describe("промо-файлы и их версии", () => {
-  it("ролик 1080p и 720p, субтитры и постеры на месте, ?v= — хэш всех файлов", () => {
+  it("ролик 1080p и 720p, субтитры, постеры и живой постер на месте, ?v= — хэш всех файлов", () => {
     // Порядок — как в writeModule (script/promo/video.mjs).
-    const urls = [PROMO_VIDEO.src, PROMO_VIDEO.srcSmall, PROMO_VIDEO.captions, PROMO_VIDEO.poster, PROMO_VIDEO.posterWebp];
+    const urls = [PROMO_VIDEO.src, PROMO_VIDEO.srcSmall, PROMO_VIDEO.captions, PROMO_VIDEO.poster, PROMO_VIDEO.posterWebp, PROMO_VIDEO.loop];
     const files = urls.map(fileOf);
     for (const f of files) expect(fs.existsSync(f), f).toBe(true);
     const v = sha10(...files);
@@ -68,6 +68,10 @@ describe("промо-файлы и их версии", () => {
     // Постер на странице — WebP, лёгкий; JPG — только для JSON-LD.
     expect(fs.statSync(fileOf(PROMO_VIDEO.posterWebp)).size).toBeLessThan(150 * 1024);
     expect(fs.readFileSync(fileOf(PROMO_VIDEO.captions), "utf8").startsWith("WEBVTT")).toBe(true);
+    // Живой постер играет сам, когда плеер на виду, — он обязан быть лёгким.
+    const loop = fs.statSync(fileOf(PROMO_VIDEO.loop)).size;
+    expect(loop).toBeLessThan(400 * 1024);
+    expect(Math.abs(loop / 1024 - PROMO_VIDEO.loopKb)).toBeLessThan(1);
   });
 
   it("снимки интерфейса: светлый и тёмный, полный и малый вариант, ?v= — хэш файла", () => {
@@ -140,6 +144,47 @@ describe("какой ролик играть", () => {
   });
 });
 
+describe("глава из поиска и живой постер", () => {
+  it("startFromUrl: ?t=41 — секунда старта; мусор, ноль и хвост ролика — 0", () => {
+    expect(startFromUrl("?t=41")).toBe(41);
+    expect(startFromUrl("?utm_source=ya&t=9.7")).toBe(9.7);
+    for (const bad of ["", "?t=", "?t=0", "?t=-5", "?t=1e3", "?t=abc", "?t=41s", `?t=${Math.ceil(PROMO_VIDEO.duration)}`]) {
+      expect(startFromUrl(bad), bad).toBe(0);
+    }
+  });
+
+  it("canPlayLoop: без движения, при экономии трафика и на медленной сети — картинка", () => {
+    expect(canPlayLoop(undefined, false)).toBe(true);
+    expect(canPlayLoop({ effectiveType: "4g" }, false)).toBe(true);
+    expect(canPlayLoop(undefined, true)).toBe(false);
+    expect(canPlayLoop({ saveData: true }, false)).toBe(false);
+    expect(canPlayLoop({ effectiveType: "3g" }, false)).toBe(false);
+  });
+
+  it("главы — «ключевые моменты» (Clip): адрес /?t=начало, конец — начало следующей", () => {
+    const clips = promoVideoClips("https://tasksflow.ru");
+    expect(clips).toHaveLength(PROMO_VIDEO.chapters.length);
+    clips.forEach((c, i) => {
+      expect(c["@type"]).toBe("Clip");
+      expect(c.name).toBe(PROMO_VIDEO.chapters[i].title);
+      expect(c.url).toBe(`https://tasksflow.ru/?t=${c.startOffset}`);
+      expect(c.endOffset).toBeGreaterThan(c.startOffset);
+      if (i > 0) expect(c.startOffset).toBe(clips[i - 1].endOffset);
+      // Ссылка из выдачи открывает ролик ровно с этой главы.
+      expect(startFromUrl(`?t=${c.startOffset}`)).toBe(i === 0 ? 0 : c.startOffset);
+    });
+    expect(clips.at(-1)!.endOffset).toBe(Math.round(PROMO_VIDEO.duration));
+    expect(promoVideoLd("https://tasksflow.ru").hasPart).toEqual(clips);
+  });
+
+  it("og:video на главной — лёгкий 720p, мессенджеры играют его в превью", () => {
+    const head = render("/", { featuredPosts: [], totalPosts: 0 }, "https://tasksflow.ru").head;
+    expect(head).toContain(`<meta property="og:video" content="https://tasksflow.ru${PROMO_VIDEO.srcSmall}" />`);
+    expect(head).toContain('<meta property="og:video:type" content="video/mp4" />');
+    expect(head).toContain('<meta property="og:video:width" content="1280" />');
+  });
+});
+
 describe("лендинг", () => {
   it("SSR: блок «Обзор» с видео, листовкой и экранами обеих ролей", () => {
     const html = render("/", { featuredPosts: [], totalPosts: 0 }, "https://tasksflow.ru").appHtml.replace(/<!-- -->/g, "");
@@ -173,6 +218,20 @@ describe("лендинг", () => {
     expect(html).not.toContain("ov-end");
     // Неактивная вкладка есть в разметке, но скрыта.
     expect(html).toMatch(/id="ov-panel-worker"[^>]*hidden/);
+  });
+
+  it("первый экран и блоки — про мониторинг; премия — только опцией в тарифах", () => {
+    const html = render("/", { featuredPosts: [], totalPosts: 0 }, "https://tasksflow.ru").appHtml.replace(/<!-- -->/g, "");
+    const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? "";
+    expect(h1).toContain("Напоминаем каждому.");
+    expect(h1).toContain("Показываем результат.");
+    expect(html).toContain("при проверке выясняется обратное");
+    // Не разговорно и не «в полях»: деловой тон, как у «Обзора».
+    expect(html).not.toMatch(/Контролируйте смену|«в полях»|сделал, честно|кто молодец/);
+    // Премия — одна строка в составе тарифа, без сумм на макетах («Премиум» — название тарифа).
+    expect(html.match(/преми(?!ум)/gi) ?? []).toHaveLength(1);
+    expect(html).not.toMatch(/\+\d+\s*₽/);
+    expect(html).toContain("Запись внесена");
   });
 
   it("VideoObject: длительность ISO 8601, адреса от origin", () => {

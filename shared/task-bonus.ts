@@ -50,3 +50,16 @@ export function monthlyBonus(amount: number, perDay = TASKS_PER_DAY, days = WORK
 export function rub(n: number): string {
   return `${Math.round(n).toLocaleString("ru-RU")} ₽`;
 }
+
+/**
+ * Показывать ли сотруднику премию: баланс в шапке и окно о выплатах.
+ * Премия — опция компании. Если у компании нет суммы по умолчанию, у задач
+ * человека нет премии и баланс нулевой, он видит только задачи, без «0 ₽».
+ */
+export function showsBonus(
+  balance: number | null | undefined,
+  defaultAmount: number | null | undefined,
+  prices: ReadonlyArray<number | null | undefined>,
+): boolean {
+  return (balance ?? 0) > 0 || (defaultAmount ?? 0) > 0 || prices.some((p) => (p ?? 0) > 0);
+}
