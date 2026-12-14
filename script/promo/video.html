@@ -214,6 +214,34 @@ body { font-family: "Manrope", sans-serif; color: var(--ink); -webkit-font-smoot
 .contact .row { margin-top: 10px; font-size: 24px; color: var(--muted); font-weight: 600; }
 .contact .row b { color: var(--ink); }
 .contact .row b.link { color: var(--indigo-deep); }
+
+/* ---------- Вертикальный ролик 9:16 (html.v, video.mjs --shorts) ----------
+   Тот же сюжет и те же кадры, другой макет: логотип и заголовок ролика
+   сверху, устройство по центру, субтитры под ним. Шаги главы и номер главы
+   не показываются: их роль играют заголовок и субтитры. Снизу ~350 px
+   свободно — там кнопки и подписи приложений (Shorts, Клипы, Reels).
+   Масштаб устройств — через zoom: transform у них занят анимацией входа. */
+html.v, html.v body, html.v #stage { width: 1080px; height: 1920px; }
+/* zoom множит и left/top: здесь они делены на zoom (по центру кадра). */
+.v .brand { left: 0; right: 0; top: 110px; justify-content: center; }
+.v .chip, .v .side { display: none; }
+.v .site { left: 0; right: 0; bottom: 118px; justify-content: center; font-size: 26px; }
+.v .phone { zoom: 1.1; left: 279px; top: 345px; }
+.v .laptop { zoom: 0.9; left: 34px; top: 596px; }
+.v .laptop .base { width: 1172px; margin-left: -20px; }
+.v .journal { zoom: 0.92; left: 32px; top: 707px; }
+.v .cap { top: 1400px; bottom: auto; max-width: 900px; padding: 18px 34px; font-size: 40px; border-radius: 22px; }
+.v .title { padding: 0 70px; font-size: 58px; text-wrap: balance; }
+.v #outroBrand { font-size: 108px !important; }
+.v #outroBrand .mark { width: 116px !important; height: 116px !important; }
+.v .pills { gap: 12px; }
+.v .pill { height: 60px; padding: 0 26px; font-size: 25px; }
+.v .contact { padding: 34px 60px; }
+.v .contact .url { font-size: 76px; }
+.v .contact .row { font-size: 28px; }
+.hook { display: none; left: 70px; right: 70px; top: 190px; text-align: center; font-family: "Onest"; font-weight: 800; font-size: 60px; line-height: 1.12; letter-spacing: -0.035em; color: var(--ink); text-wrap: balance; }
+.v .hook { display: block; }
+.hook em { font-style: normal; color: var(--indigo); }
 </style>
 </head>
 <body>
@@ -227,6 +255,8 @@ body { font-family: "Manrope", sans-serif; color: var(--ink); -webkit-font-smoot
     <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5566f6"/><path d="M8 12V9.5A1.5 1.5 0 0 1 9.5 8H12M20 8h2.5A1.5 1.5 0 0 1 24 9.5V12M24 20v2.5a1.5 1.5 0 0 1-1.5 1.5H20M12 24H9.5A1.5 1.5 0 0 1 8 22.5V20" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path d="m11.5 16.5 3 3 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span>Tasks<span class="flow">Flow</span></span>
   </div>
+  <!-- Заголовок вертикального ролика (html.v): одна мысль крупно, весь ролик. -->
+  <div class="hook abs" id="hook"></div>
   <div class="chip abs" id="chip"><span class="n"><svg viewBox="0 0 38 38" aria-hidden="true"><circle class="trk" cx="19" cy="19" r="16.5"/><circle class="fil" id="chipRing" cx="19" cy="19" r="16.5"/></svg><span id="chipN">1</span></span><span id="chipT"></span></div>
   <div class="site abs" id="site">tasksflow.ru</div>
 
@@ -507,6 +537,9 @@ const layers = { laptop: {}, phone: {} };
 
 function setup(data) {
   D = data;
+  // Вертикальный ролик: свой макет (html.v), заголовок — setHook().
+  document.documentElement.classList.toggle('v', !!D.vertical);
+  if (D.vertical) $('outro').style.top = '460px';
   for (const l of D.lines) L[l.id] = l;
   for (const s of D.scenes) S[s.id] = s;
   SC = buildScript();
@@ -865,7 +898,9 @@ function renderOutro(t) {
   const k2 = easeOut(seg(t, T('outro-1', 0.45), T('outro-1', 0.45) + 0.6));
   $('outroPills').style.opacity = k2;
   $('outroPills').style.transform = `translateY(${(1 - k2) * 20}px)`;
-  const k3 = easeOut(seg(t, T('outro-2', 0), T('outro-2', 0) + 0.6));
+  // В коротком ролике финал обрывается после первой фразы — адрес сайта раньше.
+  const c0 = D.vertical ? T('outro-1', 0.6) : T('outro-2', 0);
+  const k3 = easeOut(seg(t, c0, c0 + 0.6));
   $('outroContact').style.opacity = k3;
   $('outroContact').style.transform = `translateY(${(1 - k3) * 20}px) scale(${0.97 + 0.03 * k3})`;
 }
@@ -915,8 +950,17 @@ function renderJournal(t) {
 }
 
 function renderBg(t) {
-  $('orbA').style.transform = `translate(${-330 + Math.sin(t / 7) * 70}px, ${-380 + Math.cos(t / 9) * 50}px)`;
-  $('orbB').style.transform = `translate(${1440 + Math.cos(t / 8) * 70}px, ${-90 + Math.sin(t / 6) * 50}px)`;
+  const [ax, ay, bx, by] = D.vertical ? [-360, 60, 520, 1180] : [-330, -380, 1440, -90];
+  $('orbA').style.transform = `translate(${ax + Math.sin(t / 7) * 70}px, ${ay + Math.cos(t / 9) * 50}px)`;
+  $('orbB').style.transform = `translate(${bx + Math.cos(t / 8) * 70}px, ${by + Math.sin(t / 6) * 50}px)`;
+}
+
+/** Заголовок вертикального ролика: виден весь ролик, уходит перед финалом. */
+function renderHook(t) {
+  if (!D.vertical) return;
+  const k = 1 - easeIn(seg(t, S.outro.start - 0.1, S.outro.start + 0.35));
+  $('hook').style.opacity = k;
+  $('hook').style.visibility = k > 0.001 ? 'visible' : 'hidden';
 }
 
 function render(t) {
@@ -930,12 +974,14 @@ function render(t) {
   renderDigest(t, cur);
   renderJournal(t);
   renderSide(t, cur);
+  renderHook(t);
   renderCaption(t);
   $('site').style.opacity = cur.id === 'intro' || cur.id === 'outro' ? 0 : 1;
   return true;
 }
 window.setup = setup;
 window.render = render;
+window.setHook = (html) => { $('hook').innerHTML = html; return document.fonts.ready.then(() => true); };
 </script>
 </body>
 </html>
