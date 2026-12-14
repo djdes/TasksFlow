@@ -8,7 +8,7 @@ import tseslint from "typescript-eslint";
 
 export default defineConfig(
   {
-    ignores: ["dist/**", "dist.next/**", "server/public/**", "output/**", "uploads/**", "mobile/**", "script/.tmp/**"],
+    ignores: ["dist/**", "dist.next/**", "server/public/**", "output/**", "uploads/**", "mobile/**", "script/.tmp/**", ".claude/worktrees/**"],
   },
   {
     files: ["client/src/**/*.{ts,tsx}", "server/**/*.ts", "shared/**/*.ts"],

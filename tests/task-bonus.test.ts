@@ -1,6 +1,6 @@
 /** Премия за задачу по умолчанию: хранение в access_settings и расчёт на месяц. */
 import { describe, it, expect } from "vitest";
-import { mergeAccessJson, monthlyBonus, parseTaskBonus, taskBonusInputSchema } from "../shared/task-bonus";
+import { mergeAccessJson, monthlyBonus, parseTaskBonus, showsBonus, taskBonusInputSchema } from "../shared/task-bonus";
 import { parseAccessSettings } from "../shared/roles";
 
 describe("taskBonus", () => {
@@ -32,5 +32,15 @@ describe("taskBonus", () => {
     expect(taskBonusInputSchema.parse({ amount: 30 })).toEqual({ amount: 30, applyToExisting: false });
     expect(taskBonusInputSchema.safeParse({ amount: 1.5 }).success).toBe(false);
     expect(taskBonusInputSchema.safeParse({ amount: -1 }).success).toBe(false);
+  });
+
+  it("премия у сотрудника видна, только если компания ею пользуется", () => {
+    // Нет суммы по умолчанию, премии у задач и баланса — никакого «0 ₽».
+    expect(showsBonus(0, 0, [0, null, undefined])).toBe(false);
+    expect(showsBonus(undefined, undefined, [])).toBe(false);
+    // Любой признак — и баланс виден, даже нулевой.
+    expect(showsBonus(0, 30, [])).toBe(true);
+    expect(showsBonus(0, 0, [0, 50])).toBe(true);
+    expect(showsBonus(120, 0, [])).toBe(true);
   });
 });

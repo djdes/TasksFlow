@@ -26,7 +26,7 @@ export function Footer() {
         <div>
           <Logo className="mb-3" />
           <p className="text-sm text-muted-foreground max-w-xs">
-            Контроль задач для выездных и линейных команд: чек-листы, фотоотчёты, премии.
+            Мониторинг производственных процессов: напоминания сотрудникам, фотоотчёты, приёмка работы и журналы.
           </p>
           <p className="mt-4 text-sm text-muted-foreground">
             Вопросы и подключение:{" "}

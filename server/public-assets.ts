@@ -27,7 +27,7 @@ export function setupPublicAssets(app: Express): void {
     const slug = file.replace(/\.(svg|png)$/, "");
     const post = getPost(slug);
     const cover = {
-      title: post?.title || "TasksFlow — контроль задач для команд",
+      title: post?.title || "Мониторинг производственных процессов",
       cluster: post?.cluster || "upravlenie",
       // Неизвестный адрес — общая обложка: кэш не растёт от случайных slug.
       slug: post ? slug : "default",

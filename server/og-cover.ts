@@ -73,7 +73,7 @@ export function coverSvg(opts: { title: string; cluster: string; slug: string })
   <rect x="80" y="120" rx="18" ry="18" width="${Math.min(560, 60 + short.length * 22)}" height="48" fill="#ffffff" opacity="0.18"/>
   <text x="104" y="153" font-family="Arial, Helvetica, 'DejaVu Sans', sans-serif" font-size="26" font-weight="600" fill="#ffffff">${esc(short)}</text>
   <text x="80" y="300" font-family="Arial, Helvetica, 'DejaVu Sans', sans-serif" font-size="64" font-weight="800" fill="#ffffff">${titleTspans}</text>
-  <text x="80" y="585" font-family="Arial, Helvetica, 'DejaVu Sans', sans-serif" font-size="26" fill="#ffffff" opacity="0.85">tasksflow.ru · контроль задач для команд</text>
+  <text x="80" y="585" font-family="Arial, Helvetica, 'DejaVu Sans', sans-serif" font-size="26" fill="#ffffff" opacity="0.85">tasksflow.ru · напоминания, фото, журналы</text>
 </svg>`;
 }
 

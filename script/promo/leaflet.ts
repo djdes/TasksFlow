@@ -1,5 +1,5 @@
 // Листовка TasksFlow: две страницы A4. Первая — суть сервиса (мониторинг
-// производственных процессов), как это работает, журналы WeSetup и для кого. Вторая — что видят
+// производственных процессов), как это работает, журналы в СЕТАП (wesetup.ru) и для кого. Вторая — что видят
 // руководитель (на компьютере) и сотрудник (с телефона), что ещё умеет
 // сервис, базовые цены и контакты. HTML → PDF в Chromium.
 //
@@ -7,7 +7,8 @@
 //   npx tsx script/promo/leaflet.ts
 //
 // Тексты — общие с лендингом (client/src/public/landing/overview-content.ts),
-// важные слова там в **звёздочках** и здесь рисуются жирным. Цены и состав
+// важные слова там в **звёздочках** и здесь рисуются жирным; WeSetup в
+// листовке — «СЕТАП» с сайтом рядом (setap.ts). Цены и состав
 // тарифов — из shared/plans.ts и DEFAULT_PRICES (shared/billing.ts), как на
 // лендинге без цен из базы. Поменялись цены — перегенерировать листовку.
 //
@@ -41,6 +42,7 @@ import {
 } from "../../client/src/public/landing/overview-content";
 // @ts-expect-error — общий помощник промо-скриптов на чистом JS
 import { launchChromium, root } from "./preview.mjs";
+import { SETAP, SETAP_SITE, setap } from "./setap";
 
 const SHOTS = path.join(root, "output/promo/shots");
 const PUBLIC = path.join(root, "client/public/promo");
@@ -67,7 +69,7 @@ type Icon = ComponentType<{ size?: number; strokeWidth?: number }>;
 const icon = (C: Icon, size = 18, stroke = 2.2) => renderToStaticMarkup(createElement(C, { size, strokeWidth: stroke }));
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 /** «обычное **важное**» → HTML с <b>: лендинг и листовка выделяют одно и то же. */
-const rich = (s: string) => richParts(s).map((p) => (p.bold ? `<b>${esc(p.text)}</b>` : esc(p.text))).join("");
+const rich = (s: string) => richParts(setap(s)).map((p) => (p.bold ? `<b>${esc(p.text)}</b>` : esc(p.text))).join("");
 
 /** «декабрь 2026 г.» — когда собрана листовка (по Москве). */
 const priceDate = new Date().toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow", month: "long", year: "numeric" });
@@ -207,7 +209,7 @@ figcaption b { font-family: "Onest"; font-size: 13.5px; letter-spacing: -0.01em;
 .steps h3 { font-size: 14px; line-height: 1.25; margin: 2.4mm 0 0.8mm; }
 .steps p { font-size: 11.8px; line-height: 1.45; }
 
-/* WeSetup */
+/* Журналы в СЕТАП (wesetup.ru) */
 .band { margin-top: 4.5mm; display: grid; grid-template-columns: 44px 1fr; gap: 4.5mm; align-items: center; padding: 3.2mm 5mm; border-radius: 18px; background: #ecfdf5; }
 .band .ic { width: 44px; height: 44px; border-radius: 13px; background: #10b981; color: #fff; display: grid; place-items: center; }
 .band h3 { font-size: 15px; line-height: 1.25; margin-bottom: 0.6mm; }
@@ -285,7 +287,7 @@ figcaption b { font-family: "Onest"; font-size: 13.5px; letter-spacing: -0.01em;
 
   <div class="band">
     <span class="ic">${icon(BookCheck, 23)}</span>
-    <div><h3>Интеграция с WeSetup: электронные журналы</h3><p>Подключите <b>wesetup.ru</b> — принятые задачи <b>автоматически заносятся в журналы</b>.</p></div>
+    <div><h3>Интеграция с ${SETAP}: электронные журналы</h3><p>Подключите ${SETAP} на <b>${SETAP_SITE}</b> — принятые задачи <b>автоматически заносятся в журналы</b>.</p></div>
   </div>
 
   <div class="sec who">

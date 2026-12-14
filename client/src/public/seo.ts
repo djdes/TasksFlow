@@ -15,8 +15,8 @@ import { PROMO_VIDEO } from "./promo-video.generated";
 
 export const SITE_NAME = "TasksFlow";
 export const DEFAULT_DESCRIPTION =
-  "TasksFlow — постановка и контроль задач для выездных и линейных сотрудников: " +
-  "чек-листы, фотоотчёты, повторяющиеся задачи, бонусы и KPI. Запуск за день.";
+  "TasksFlow — мониторинг производственных процессов: напоминания сотрудникам, фотоотчёты и выполнение задач " +
+  "по каждой точке на одном экране. С WeSetup — журналы без ручного заполнения.";
 
 function esc(s: string): string {
   return String(s)
@@ -41,10 +41,12 @@ interface HeadInput {
   jsonLdBlocks?: unknown[];
   prev?: string;
   next?: string;
+  /** Ролик для превью ссылки (og:video): мессенджеры, которые умеют, играют его прямо в чате. */
+  video?: { url: string; width: number; height: number };
 }
 
 function renderHead(input: HeadInput): string {
-  const { title, description, canonical, ogImage, type = "website", jsonLdBlocks = [], prev, next } = input;
+  const { title, description, canonical, ogImage, type = "website", jsonLdBlocks = [], prev, next, video } = input;
   const img = ogImage || `${new URL(canonical).origin}/og/default.png`;
   return [
     `<title>${esc(title)}</title>`,
@@ -63,6 +65,15 @@ function renderHead(input: HeadInput): string {
           `<meta property="og:image:type" content="image/png" />`,
           `<meta property="og:image:width" content="1200" />`,
           `<meta property="og:image:height" content="630" />`,
+        ]
+      : []),
+    ...(video
+      ? [
+          `<meta property="og:video" content="${esc(video.url)}" />`,
+          `<meta property="og:video:secure_url" content="${esc(video.url)}" />`,
+          `<meta property="og:video:type" content="video/mp4" />`,
+          `<meta property="og:video:width" content="${video.width}" />`,
+          `<meta property="og:video:height" content="${video.height}" />`,
         ]
       : []),
     `<meta name="twitter:card" content="summary_large_image" />`,
@@ -133,6 +144,24 @@ export function softwareApplicationLd(origin: string, prices: readonly PlanPrice
   };
 }
 
+/**
+ * Главы ролика — «ключевые моменты» в выдаче: у каждой адрес /?t=секунда,
+ * по нему лендинг ставит плеер на начало главы (PromoVideo, startFromUrl).
+ */
+export function promoVideoClips(origin: string) {
+  const { chapters, duration } = PROMO_VIDEO;
+  return chapters.map((c, i) => {
+    const start = Math.round(c.start);
+    return {
+      "@type": "Clip",
+      name: c.title,
+      startOffset: start,
+      endOffset: Math.round(i + 1 < chapters.length ? chapters[i + 1].start : duration),
+      url: `${origin}/?t=${start}`,
+    };
+  });
+}
+
 /** Видео-обзор с главной: сниппет с превью в поиске Яндекса и Google. */
 export function promoVideoLd(origin: string) {
   const sec = Math.round(PROMO_VIDEO.duration);
@@ -146,6 +175,7 @@ export function promoVideoLd(origin: string) {
     uploadDate: PROMO_VIDEO.published,
     duration: `PT${Math.floor(sec / 60)}M${sec % 60}S`,
     inLanguage: "ru",
+    hasPart: promoVideoClips(origin),
   };
 }
 
@@ -198,9 +228,10 @@ export function buildHead(route: MatchedRoute, data: unknown, origin: string): s
   switch (route.key) {
     case "landing":
       return renderHead({
-        title: "TasksFlow — контроль задач для выездных и линейных сотрудников",
+        title: "TasksFlow — мониторинг производственных процессов и задач персонала",
         description: DEFAULT_DESCRIPTION,
         canonical: `${origin}/`,
+        video: { url: `${origin}${PROMO_VIDEO.srcSmall}`, width: 1280, height: 720 },
         jsonLdBlocks: [
           organizationLd(origin),
           softwareApplicationLd(origin, (data as LandingData | undefined)?.prices ?? undefined),

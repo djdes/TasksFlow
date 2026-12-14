@@ -155,6 +155,8 @@ async function main() {
       await page.waitForTimeout(ms);
     };
     // Рамки элементов (CSS px окна) — по ним видео ставит подсветку и «касание».
+    // Подсветка вырезает элемент целиком, поэтому отмечаем поле, строку или
+    // карточку, а не текст внутри: иначе вырез режет строку пополам.
     const boxes = {};
     const shot = async (page, name, marks = {}) => {
       await settle(page);
@@ -182,6 +184,9 @@ async function main() {
         done: page.getByText('Сделано', { exact: true }).first(),
         first: page.getByText('Анна Петрова').first(),
         last: page.getByText('Ольга Смирнова').first(),
+        summary: page.locator('.shift-summary').first(),
+        rowFirst: page.locator('.worker-section-header').filter({ hasText: 'Анна Петрова' }).first(),
+        rowLast: page.locator('.worker-section-header').filter({ hasText: 'Ольга Смирнова' }).first(),
       });
       await go(page, '/admin/verification');
       const accept = page.getByRole('button', { name: /Принять/ }).first();
@@ -229,8 +234,8 @@ async function main() {
         await page.getByTestId('task-kind-recurring').click();
         await shot(page, 'admin-new-recurring', {
           tab: page.getByTestId('task-kind-recurring'),
-          schedule: page.getByText('Каждый день').first(),
-          question: page.getByText('Добавить вопрос').first(),
+          schedule: page.getByTestId('schedule-trigger'),
+          question: page.getByTestId('task-question-add'),
         });
       }
       await context.close();
@@ -243,9 +248,9 @@ async function main() {
       const row = page.getByText('Выложить витрину', { exact: false }).nth(1);
       await row.waitFor();
       await shot(page, `worker-tasks${sfx}`, {
-        start: page.getByText('Начните с этой задачи'),
-        first: row,
-        second: page.getByText('Почистить кофемашину', { exact: false }).first(),
+        start: page.getByTestId('worker-start'),
+        first: page.locator('.task-card').filter({ hasText: 'Выложить витрину' }).first(),
+        second: page.locator('.task-card').filter({ hasText: 'Почистить кофемашину' }).first(),
       });
       await row.click();
       const sheet = page.getByRole('dialog');

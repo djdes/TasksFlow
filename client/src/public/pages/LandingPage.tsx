@@ -22,15 +22,15 @@ import { DEFAULT_PRICES, formatRub, monthlyRate, promotionDiscountRub, type Plan
 
 const BEFORE = [
   "Задачи теряются в чатах и на словах",
-  "«Сделал» — без доказательств",
-  "Рутину забывают делать",
-  "Не видно, кто отстаёт",
+  "«Сделано» — без подтверждения",
+  "Регулярные задачи забывают",
+  "Журналы заполняют задним числом",
 ];
 const AFTER = [
   "Все задачи — в одном списке",
-  "Фото подтверждает выполнение",
-  "Повторяющиеся ставятся сами",
-  "Видно каждого в реальном времени",
+  "Выполнение подтверждено фото",
+  "Сервис сам напоминает каждому",
+  "С WeSetup журналы заполняются сами",
 ];
 
 type PricingCard = {
@@ -117,21 +117,24 @@ export function LandingPage({ data }: { data: LandingData | null }) {
         <div className="max-w-6xl mx-auto px-4 pt-10 sm:pt-16 pb-6 sm:pb-16 grid lg:grid-cols-[minmax(0,1fr)_24rem] gap-14 lg:gap-12 items-center">
           <div className="hero-copy text-center lg:text-left">
             <div data-reveal className="hero-chip">
-              <span className="hero-chip-dot" aria-hidden="true" /> Бесплатно навсегда для команды до 5 человек
+              <span className="hero-chip-dot" aria-hidden="true" /> {OVERVIEW_TAGLINE}
             </div>
             <h1 data-reveal style={{ transitionDelay: "60ms" }} className="hero-title">
-              Ставьте задачи.<br />
-              Получайте <span className="vf-word">фото<span className="vf-frame" aria-hidden="true" /></span>.<br />
-              Контролируйте смену.
+              Напоминаем каждому.<br />
+              {/* «на фото.» — одной строкой: у inline-block слова перенос
+                  разрешён и рядом с неразрывным пробелом. */}
+              Фиксируем <span className="whitespace-nowrap">на <span className="vf-word">фото<span className="vf-frame" aria-hidden="true" /></span>.</span><br />
+              Показываем результат.
             </h1>
             <p data-reveal style={{ transitionDelay: "120ms" }} className="hero-lead">
-              TasksFlow — простой контроль работы сотрудников «в полях»: задачи,
-              чек-листы, фото-отчёты и премии. Запуск за день, без обучения.
+              Сотрудники отчитываются, что всё сделано, а при проверке выясняется обратное?
+              TasksFlow показывает фактическое выполнение задач по каждому сотруднику и&nbsp;каждой
+              точке, а&nbsp;с&nbsp;WeSetup принятые задачи сами попадают в&nbsp;журналы.
             </p>
             <div id="start" data-cookie-avoid data-reveal style={{ transitionDelay: "180ms" }} className="mt-8 max-w-lg mx-auto lg:mx-0">
               <AuthForm layout="row" submitLabel="Начать прямо сейчас" submitArrow submitClassName="hero-cta" />
               <ul className="hero-trust">
-                {["Карта не нужна", "Запуск за минуту", "Без обучения"].map((t) => (
+                {[`Бесплатно до ${PLANS.start.maxUsers} сотрудников`, "Без банковской карты", "Запуск за один день"].map((t) => (
                   <li key={t}><Check className="w-4 h-4" strokeWidth={3} />{t}</li>
                 ))}
               </ul>
@@ -160,7 +163,7 @@ export function LandingPage({ data }: { data: LandingData | null }) {
       {/* ===== Как это работает ===== */}
       <section id="how" className="lp-tint">
         <div className="max-w-6xl mx-auto px-4 py-20 sm:py-24">
-          <SectionHead eyebrow="Как это работает" title="Три простых шага" lead="От «поставил задачу» до «вижу результат» — за один день." />
+          <SectionHead eyebrow="Как это работает" title="Три простых шага" lead={"От постановки задачи до подтверждённого результата. Запуск\u00A0— за\u00A0один\u00A0день."} />
           <div data-reveal>
             <StepsShowcase />
           </div>
@@ -169,7 +172,7 @@ export function LandingPage({ data }: { data: LandingData | null }) {
 
       {/* ===== Возможности ===== */}
       <section id="features" className="max-w-6xl mx-auto px-4 py-20 sm:py-24">
-        <SectionHead eyebrow="Возможности" title={<>Всё для <span className="text-primary">контроля задач</span></>} lead="Понятные инструменты — без лишней сложности." />
+        <SectionHead eyebrow="Возможности" title={<>Всё для <span className="text-primary">контроля задач</span></>} lead="Напоминания, фотоотчёты, приёмка работы и отчёты — в одном сервисе." />
         <FeatureBento />
       </section>
 
@@ -177,7 +180,7 @@ export function LandingPage({ data }: { data: LandingData | null }) {
       <section className="lp-tint">
         <div className="max-w-6xl mx-auto px-4 py-20 sm:py-24 grid lg:grid-cols-[.9fr_1.1fr] gap-12 lg:gap-16 items-center">
           <div>
-            <SectionHead align="left" eyebrow="Было и стало" title="Почувствуйте разницу" lead="Один и тот же вечер смены: рабочий чат и TasksFlow. Потяните ползунок." />
+            <SectionHead align="left" eyebrow="Было и стало" title="Разница — с первой смены" lead="Один и тот же вечер смены: рабочий чат и TasksFlow. Потяните ползунок." />
             <div data-reveal className="diff-lists">
               <ul aria-label="Без TasksFlow">
                 {BEFORE.map((t) => (
@@ -204,7 +207,7 @@ export function LandingPage({ data }: { data: LandingData | null }) {
 
       {/* ===== Тарифы ===== */}
       <section id="pricing" className="max-w-6xl mx-auto px-4 py-20 sm:py-24">
-        <SectionHead eyebrow="Тарифы" title="Простые тарифы" lead="Начните бесплатно. Платите, когда вырастете." />
+        <SectionHead eyebrow="Тарифы" title="Простые тарифы" lead={`Бесплатно для команды до ${PLANS.start.maxUsers} человек. Платный тариф — когда команда вырастет.`} />
         {promotion && (
           <p data-reveal className="plan-promo">
             <Sparkles className="w-4 h-4" aria-hidden="true" />
@@ -290,8 +293,8 @@ export function LandingPage({ data }: { data: LandingData | null }) {
           <span className="cta-corner bl" aria-hidden="true" /><span className="cta-corner br" aria-hidden="true" />
           <div className="relative grid lg:grid-cols-[1.1fr_.9fr] gap-10 items-center">
             <div className="text-center lg:text-left">
-              <h2 className="cta-title">Наведите порядок уже сегодня</h2>
-              <p className="cta-lead">Регистрация за секунду — по телефону или email. Бесплатно для старта.</p>
+              <h2 className="cta-title">Подключите компанию сегодня</h2>
+              <p className="cta-lead">Регистрация — по телефону или email. Бесплатно для команды до {PLANS.start.maxUsers} человек.</p>
               <ul className="cta-points">
                 {PLAN_FEATURES.start.map((f) => <li key={f}><Check className="w-4 h-4" strokeWidth={3} />{f}</li>)}
               </ul>
