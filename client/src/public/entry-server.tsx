@@ -7,6 +7,8 @@ import { normalizeSite } from "./site";
 // matchRoute реэкспортируем, чтобы сервер (server/ssr.ts) решал, какие
 // данные грузить, используя ту же логику матчинга.
 export { matchRoute };
+// Отрасли — для превью (script/preview-ui.mjs): статьи по теме без сервера блога.
+export { INDUSTRY_BY_SLUG } from "./industries";
 
 /** site — общие настройки (контакты, id счётчиков); без него — дефолт без аналитики. */
 export function render(pathname: string, data: unknown, origin: string, site?: unknown) {

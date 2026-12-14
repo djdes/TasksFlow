@@ -18,6 +18,7 @@ import {
 import { renderMarkdown } from "./markdown";
 import { getPublicTasksflowBaseUrl } from "./public-urls";
 import { DEFAULT_CONTACT_EMAIL, LEGAL_SLUGS, OPERATOR_PLACEHOLDERS } from "../client/src/public/legal";
+import { INDUSTRY_BY_SLUG } from "../client/src/public/industries";
 import QRCode from "qrcode";
 import { appInfo } from "./app-links";
 import { DEFAULT_PRICES, pickPromotion } from "@shared/billing";
@@ -208,6 +209,12 @@ export async function loadRouteData(
       return loadLegalData(params.doc ?? "");
     case "app":
       return loadAppPageData(params.origin ?? "");
+    case "industry": {
+      // Статьи по теме: только те, что есть в content/blog, в порядке industries.ts.
+      const wanted = INDUSTRY_BY_SLUG.get(params.slug ?? "")?.related ?? [];
+      const all = getAllPosts();
+      return { related: wanted.flatMap((slug) => all.filter((p) => p.slug === slug)) };
+    }
     default:
       return null;
   }

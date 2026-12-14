@@ -110,3 +110,7 @@ export interface AppPageData {
   url: string;
 }
 
+/** Страница отрасли: статьи блога по теме (порядок — как в industries.ts). */
+export interface IndustryPageData {
+  related: PostMeta[];
+}

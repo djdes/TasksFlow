@@ -7,6 +7,7 @@
  * роутер): для контентного сайта это проще и идеально для SEO.
  */
 import { LEGAL_SLUGS } from "./legal";
+import { INDUSTRIES_PATH, INDUSTRY_BY_SLUG } from "./industries";
 
 export type RouteKey =
   | "landing"
@@ -15,6 +16,8 @@ export type RouteKey =
   | "blog-category"
   | "legal"
   | "app"
+  | "industries"
+  | "industry"
   | "not-found";
 
 export interface MatchedRoute {
@@ -28,6 +31,14 @@ export function matchRoute(pathname: string): MatchedRoute {
   if (p === "/blog") return { key: "blog-index", params: {} };
   // Как поставить приложение на Android и iPhone.
   if (p === "/app") return { key: "app", params: {} };
+
+  // Отрасли: /otrasli и /otrasli/<slug> — тексты в industries.ts.
+  if (p === INDUSTRIES_PATH) return { key: "industries", params: {} };
+  if (p.startsWith(`${INDUSTRIES_PATH}/`)) {
+    const slug = p.slice(INDUSTRIES_PATH.length + 1);
+    if (INDUSTRY_BY_SLUG.has(slug)) return { key: "industry", params: { slug } };
+    return { key: "not-found", params: {} };
+  }
 
   // /privacy, /consent, /terms — документы из content/legal.
   if (LEGAL_SLUGS.has(p.slice(1))) return { key: "legal", params: { doc: p.slice(1) } };
