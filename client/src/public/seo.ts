@@ -52,6 +52,9 @@ function renderHead(input: HeadInput): string {
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(description)}" />`,
     `<link rel="canonical" href="${esc(canonical)}" />`,
+    // Крупное превью картинки в выдаче Google и Discover (по умолчанию — миниатюра).
+    // Индексацию не меняет; Яндекс директиву игнорирует. Обложки /og/*.png — 1200×630.
+    `<meta name="robots" content="max-image-preview:large" />`,
     ...(prev ? [`<link rel="prev" href="${esc(prev)}" />`] : []),
     ...(next ? [`<link rel="next" href="${esc(next)}" />`] : []),
     `<meta property="og:type" content="${type}" />`,

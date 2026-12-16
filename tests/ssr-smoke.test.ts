@@ -88,4 +88,20 @@ describe("buildHead", () => {
     expect(head).toContain("FAQPage");
     expect(head).toContain(`${ORIGIN}/og/test.png`);
   });
+
+  it("главная, блог и статья разрешают крупное превью картинки и не закрыты от индексации", () => {
+    const post = {
+      slug: "test", title: "Т", description: "О", date: "2026-01-01",
+      cluster: "upravlenie", tags: [], readingMins: 1, html: "<p>x</p>", related: [], toc: [], faq: [],
+    };
+    const heads = [
+      buildHead({ key: "landing", params: {} }, undefined, ORIGIN),
+      buildHead({ key: "blog-index", params: {} }, { page: 1, totalPages: 1 }, ORIGIN),
+      buildHead({ key: "blog-article", params: { slug: "test" } }, { post }, ORIGIN),
+    ];
+    for (const head of heads) {
+      expect(head).toContain('<meta name="robots" content="max-image-preview:large" />');
+      expect(head).not.toContain("noindex");
+    }
+  });
 });
