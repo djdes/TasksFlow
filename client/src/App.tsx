@@ -14,6 +14,7 @@ import { CabinetFrame } from "@/components/CabinetFrame";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
 import { isDemo } from "@/demo/demo-mode";
+import { HumanCheck } from "@/components/HumanCheck";
 import { useToast } from "@/hooks/use-toast";
 import { flushUploads, useQueuedUploads } from "@/lib/upload-queue";
 import { sendQueued } from "@/lib/photo-upload";
@@ -212,6 +213,7 @@ function App() {
                 )}
                 <LiveUpdates />
                 <UploadQueueRunner />
+                {!isDemo() && <HumanCheck />}
                 <Router />
               </TooltipProvider>
             </AuthProvider>

@@ -2,6 +2,7 @@ import "./lib/polyfills";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { installErrorReporting } from "./lib/error-reporting";
+import { installHumanCheck } from "./lib/human-check";
 import { enterDemo, isDemo } from "./demo/demo-mode";
 import { registerServiceWorker } from "./lib/pwa";
 import { applyReadingPrefs } from "./lib/reading-prefs";
@@ -22,6 +23,7 @@ async function start() {
     installDemoApi();
   } else {
     installErrorReporting();
+    installHumanCheck();
   }
   createRoot(document.getElementById("root")!).render(<App />);
   registerServiceWorker();

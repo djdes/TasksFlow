@@ -40,6 +40,7 @@ import { registerAdminToolRoutes } from "./routes/admin-tools";
 import { registerBroadcastRoutes } from "./routes/broadcast";
 import { registerPhotoMatchRoutes } from "./routes/photo-matches";
 import { guardImpersonation, registerImpersonationRoutes } from "./impersonation";
+import { cloneGuard, registerCloneGuardRoutes } from "./security/clone-guard";
 
 // Маршруты кабинета и API по разделам — server/routes/*.ts. Порядок вызовов ниже —
 // порядок регистрации в Express: middleware и лимиты стоят перед маршрутами,
@@ -50,6 +51,9 @@ export async function registerRoutes(
 ): Promise<Server> {
 
   app.use(guardImpersonation);
+  // Защита от копирования — раньше всех маршрутов с данными.
+  app.use(cloneGuard);
+  registerCloneGuardRoutes(app);
   registerImpersonationRoutes(app);
 
   // Глобально оборачиваем res.json, чтобы вырезать чувствительные поля
