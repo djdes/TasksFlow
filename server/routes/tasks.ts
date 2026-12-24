@@ -18,6 +18,8 @@ import {
   requireAdminOrManagerOrApiKey,
   requireAuthOrApiKey,
   actorFromReq,
+  canAccessCompany,
+  canReadTask,
   getCompanyIdFromReq,
 } from "./common";
 
@@ -111,9 +113,8 @@ export function registerTaskRoutes(app: Express): void {
       if (!task) {
         return res.status(404).json({ message: 'Задача не найдена' });
       }
-      // Multi-tenant scope: запрещаем cross-company чтение.
-      const companyId = await getCompanyIdFromReq(req);
-      if (companyId !== null && task.companyId !== companyId) {
+      // Своя компания и тот же круг, что в списке (плюс проверяющий).
+      if (!(await canReadTask(req, task))) {
         return res.status(404).json({ message: 'Задача не найдена' });
       }
       res.json(task);
@@ -129,8 +130,7 @@ export function registerTaskRoutes(app: Express): void {
   app.get("/api/tasks/:id/reviewers", requireAuthOrApiKey, async (req, res) => {
     try {
       const task = await storage.getTask(Number(req.params.id));
-      const companyId = await getCompanyIdFromReq(req);
-      if (!task || !task.companyId || (companyId !== null && task.companyId !== companyId)) {
+      if (!task || !task.companyId || !(await canReadTask(req, task))) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
       const users = await storage.getAllUsers(task.companyId);
@@ -189,8 +189,7 @@ export function registerTaskRoutes(app: Express): void {
       if (!existing) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
-      const callerCompanyId = await getCompanyIdFromReq(req);
-      if (callerCompanyId !== null && existing.companyId !== callerCompanyId) {
+      if (!(await canAccessCompany(req, existing.companyId))) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
 
@@ -238,10 +237,7 @@ export function registerTaskRoutes(app: Express): void {
       // задачу чужому юзеру.
       if (input.workerId != null && input.workerId !== existing.workerId) {
         const newWorker = await storage.getUserById(input.workerId);
-        if (
-          !newWorker ||
-          (callerCompanyId !== null && newWorker.companyId !== callerCompanyId)
-        ) {
+        if (!newWorker || !(await canAccessCompany(req, newWorker.companyId))) {
           return res.status(404).json({ message: "Сотрудник не найден" });
         }
       }
@@ -305,8 +301,7 @@ export function registerTaskRoutes(app: Express): void {
       if (!existing) {
         return res.status(204).send();
       }
-      const callerCompanyId = await getCompanyIdFromReq(req);
-      if (callerCompanyId !== null && existing.companyId !== callerCompanyId) {
+      if (!(await canAccessCompany(req, existing.companyId))) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
 

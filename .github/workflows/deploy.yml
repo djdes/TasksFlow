@@ -145,13 +145,38 @@ jobs:
             # fetch + reset --hard origin/main: гарантированно ровно
             # то, что в репо. Если что-то отброшено — видно в логе.
             git fetch origin main
-            # .build-sha пишет сам деплой (см. ниже) — это не ручная правка.
-            DIRTY="$(git status --short -- . ':(exclude).build-sha')"
+            # Фото из uploads/ живут только на сервере. Часть раньше лежала в
+            # git, и reset --hard удалил бы их вместе с выходом из репозитория:
+            # копируем такие файлы в сторону и возвращаем после reset.
+            # uploads-keep удаляется только после возврата: если деплой упадёт
+            # посередине, следующий вернёт их сам.
+            KEEP_UPLOADS="$HOME/.tasksflow-deploy/uploads-keep"
+            git diff -z --no-renames --name-only --diff-filter=D HEAD origin/main -- uploads |
+              while IFS= read -r -d '' f; do
+                if [ -f "$f" ]; then
+                  mkdir -p "$KEEP_UPLOADS/$(dirname "$f")"
+                  cp -p "$f" "$KEEP_UPLOADS/$f"
+                fi
+              done
+            # .build-sha пишет сам деплой, uploads/ — приложение: это не ручные
+            # правки, а имена фото не должны попадать в лог.
+            DIRTY="$(git status --short -- . ':(exclude).build-sha' ':(exclude)uploads')"
             if [ -n "$DIRTY" ]; then
               echo "WARNING: discarding local changes before reset:"
               echo "$DIRTY"
             fi
             git reset --hard origin/main
+            if [ -d "$KEEP_UPLOADS" ]; then
+              (cd "$KEEP_UPLOADS" && find . -type f -print0) |
+                while IFS= read -r -d '' f; do
+                  if [ ! -e "$f" ]; then
+                    mkdir -p "$(dirname "$f")"
+                    cp -p "$KEEP_UPLOADS/$f" "$f"
+                  fi
+                done
+              rm -rf "$KEEP_UPLOADS"
+              echo ">>> uploads: фото, убранные из репозитория, остались на сервере"
+            fi
             git log --oneline -1
 
             # Переменные Telegram-бота из GitHub Secrets → .env сервера.

@@ -95,6 +95,8 @@ export async function registerRoutes(
   app.use("/api/auth/start", authLimiter);
   app.use("/api/auth/login-email", authLimiter);
   app.use("/api/auth/recover", authLimiter);
+  // Здесь проверяют пароль — подбор не должен быть быстрым.
+  app.use("/api/account/email", authLimiter);
   app.use("/api/companies/register", authLimiter);
   // /api/users/register — открытый endpoint регистрации воркера к
   // существующей компании. Без strict-лимита бот мог через

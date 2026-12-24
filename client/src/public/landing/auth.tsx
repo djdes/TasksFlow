@@ -333,7 +333,7 @@ export function AuthForm({
               ← Назад
             </button>
             <button type="button" onClick={recover} disabled={busy} className="text-primary hover:underline disabled:opacity-50">
-              Прислать новый пароль
+              Прислать ссылку для входа
             </button>
           </div>
         </form>

@@ -46,7 +46,7 @@ function ipv4MappedToDotted(hostname: string): string | null {
   ].join(".");
 }
 
-function isPrivateHostname(rawHostname: string): boolean {
+export function isPrivateHostname(rawHostname: string): boolean {
   // По WHATWG URL spec, IPv6 hostname возвращается со square brackets:
   //   new URL("http://[::1]/").hostname === "[::1]"
   // Раньше сравнивали `=== "::1"` — не срабатывало, защита loopback IPv6
@@ -96,6 +96,8 @@ export function isPublicHttpsUrl(value: string): boolean {
     const u = new URL(value);
     if (u.protocol !== "http:" && u.protocol !== "https:") return false;
     if (process.env.LOCAL_INTEGRATIONS_ALLOWED !== "1") {
+      // Ключ интеграции не должен уходить открытым текстом.
+      if (process.env.NODE_ENV === "production" && u.protocol !== "https:") return false;
       if (isPrivateHostname(u.hostname)) return false;
     }
     return true;

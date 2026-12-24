@@ -12,7 +12,7 @@ import { onTaskApproved, onTaskRejected, safely } from "../push/events";
 import { accessOf } from "../access";
 import { canReviewTask } from "@shared/roles";
 import { completeTaskForActor } from "../services/task-complete";
-import { requireAuthOrApiKey, actorFromReq, canActOnTask, getCompanyIdFromReq } from "./common";
+import { requireAuthOrApiKey, actorFromReq, canAccessCompany, canActOnTask } from "./common";
 import { resolveWesetupTarget } from "./wesetup";
 import { recordAudit } from "../audit-log";
 
@@ -85,8 +85,7 @@ export function registerTaskStatusRoutes(app: Express): void {
       if (!task) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
-      const callerCompanyId = await getCompanyIdFromReq(req);
-      if (callerCompanyId !== null && task.companyId !== callerCompanyId) {
+      if (!(await canAccessCompany(req, task.companyId))) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
       // Авторизация: API-key или admin'у можно. Простой воркер не
@@ -130,8 +129,7 @@ export function registerTaskStatusRoutes(app: Express): void {
 
       // Multi-tenant scope: задача должна принадлежать компании
       // вызывающей стороны.
-      const callerCompanyIdForUncomplete = await getCompanyIdFromReq(req);
-      if (callerCompanyIdForUncomplete !== null && task.companyId !== callerCompanyIdForUncomplete) {
+      if (!(await canAccessCompany(req, task.companyId))) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
 
@@ -294,11 +292,7 @@ export function registerTaskStatusRoutes(app: Express): void {
       }
 
       // Multi-tenant scope.
-      const callerCompanyId = await getCompanyIdFromReq(req);
-      if (
-        callerCompanyId !== null &&
-        task.companyId !== callerCompanyId
-      ) {
+      if (!(await canAccessCompany(req, task.companyId))) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
 

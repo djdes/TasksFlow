@@ -2,10 +2,11 @@
 // Часть маршрутов из server/routes.ts: порядок регистрации задаёт registerRoutes.
 import type { Express, Request, Response } from "express";
 import { storage } from "../storage";
-import { tasks } from "@shared/schema";
+import { tasks, type Company } from "@shared/schema";
 import { db } from "../db";
 import { eq } from "drizzle-orm";
 import { publishToCompany } from "../live-events";
+import { OutboundUrlError, safeFetch } from "../safe-fetch";
 import { getJournalLinkIntegrationId, parseJournalLink } from "@shared/journal-link";
 import type { JournalLink } from "@shared/journal-link";
 import {
@@ -22,7 +23,8 @@ import {
 } from "../public-urls";
 import { onTaskSubmitted, safely } from "../push/events";
 import { accessWithApproval } from "../access";
-import { requireAuth, requireAdmin, canActOnTask, getCompanyIdFromReq } from "./common";
+import { requireAuth, requireAdmin, canActOnTask, canReadTask } from "./common";
+import { userCanAccessCompany } from "../services/task-actor";
 
 export type ResolvedWesetupTarget = {
   baseUrl: string;
@@ -36,7 +38,7 @@ export type WesetupTargetResult =
   | { error: string; status: number };
 
 export async function fetchWesetupCatalogFromTarget(target: ResolvedWesetupTarget) {
-  const upstream = await fetch(
+  const upstream = await safeFetch(
     `${target.baseUrl}/api/integrations/tasksflow/journals-catalog`,
     {
       headers: { Authorization: `Bearer ${target.key}` },
@@ -63,6 +65,7 @@ export function extractUpstreamMessage(payload: unknown): string | null {
 }
 
 export function normalizeWesetupNetworkError(err: unknown): string {
+  if (err instanceof OutboundUrlError) return err.message;
   const message = err instanceof Error ? err.message : String(err || "");
   if (/fetch failed|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET/i.test(message)) {
     return "WeSetup недоступен. Проверьте адрес, ключ и доступность сервера.";
@@ -79,6 +82,20 @@ export async function fetchWesetupJournalsCatalog(req: Request) {
 }
 
 /**
+ * Ключ WeSetup из env принадлежит владельцу сервера и открывает его данные,
+ * поэтому не для всех подряд: только компании из WESETUP_FALLBACK_COMPANY_IDS,
+ * а без этой настройки — только созданные до 24.12.2026.
+ */
+const ENV_FALLBACK_CREATED_BEFORE = Date.UTC(2026, 11, 24) / 1000;
+
+function envFallbackAllowed(company: Company | undefined): boolean {
+  if (!company) return false;
+  const listed = process.env.WESETUP_FALLBACK_COMPANY_IDS?.trim();
+  if (listed) return listed.split(/[,\s]+/).map(Number).includes(company.id);
+  return company.createdAt < ENV_FALLBACK_CREATED_BEFORE;
+}
+
+/**
  * Resolve the WeSetup integration pair for the current request. Each
  * TasksFlow company owns its own (baseUrl, apiKey) pair — stored on
  * `companies.wesetup_base_url / wesetup_api_key`. Falls back to the
@@ -92,8 +109,9 @@ export async function resolveWesetupTarget(req: Request): Promise<WesetupTargetR
     const u = await storage.getUserById(userId);
     companyId = u?.companyId ?? null;
   }
+  let company: Company | undefined;
   if (companyId) {
-    const company = await storage.getCompanyById(companyId);
+    company = await storage.getCompanyById(companyId);
     const companyBaseUrl = company?.wesetupBaseUrl?.trim().replace(/\/+$/, "");
     const companyKey = company?.wesetupApiKey?.trim();
     if (companyBaseUrl && companyKey) {
@@ -114,7 +132,7 @@ export async function resolveWesetupTarget(req: Request): Promise<WesetupTargetR
   }
   const baseUrl = process.env.WESETUP_BASE_URL?.trim().replace(/\/+$/, "");
   const key = process.env.WESETUP_API_KEY?.trim();
-  if (baseUrl && key) {
+  if (baseUrl && key && envFallbackAllowed(company)) {
     return { baseUrl, key, companyId, source: "env" };
   }
   return {
@@ -217,7 +235,7 @@ export async function proxyToWesetup(
   }
   const { baseUrl, key } = target;
   try {
-    const upstream = await fetch(`${baseUrl}${path}`, {
+    const upstream = await safeFetch(`${baseUrl}${path}`, {
       method,
       // 60s — этот generic-proxy используется для sync-users и
       // sync-tasks, массовых операций. 30s могло обрезать на
@@ -404,16 +422,16 @@ export function registerWesetupRoutes(app: Express): void {
     if (!task) {
       return res.status(404).json({ message: "Задача не найдена" });
     }
-    // Multi-tenant scope: задача должна принадлежать компании юзера.
-    const callerCompanyId = await getCompanyIdFromReq(req);
-    if (callerCompanyId !== null && task.companyId !== callerCompanyId) {
+    // Ссылка на заполнение — действие от имени исполнителя: только своя
+    // компания и свой круг (canReadTask).
+    if (!(await canReadTask(req, task))) {
       return res.status(404).json({ message: "Задача не найдена" });
     }
     const journalLinkIntegrationId = getJournalLinkIntegrationId(
       task.journalLink
     );
     try {
-      const upstream = await fetch(
+      const upstream = await safeFetch(
         `${baseUrl}/api/integrations/tasksflow/task-fill-token`,
         {
           method: "POST",
@@ -485,9 +503,8 @@ export function registerWesetupRoutes(app: Express): void {
       if (!task) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
-      // Multi-tenant scope: задача должна принадлежать компании юзера.
-      const callerCompanyId = await getCompanyIdFromReq(req);
-      if (callerCompanyId !== null && task.companyId !== callerCompanyId) {
+      // Та же видимость, что у чтения задачи: своя компания и свой круг.
+      if (!(await canReadTask(req, task))) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
       const journalLinkIntegrationId = getJournalLinkIntegrationId(
@@ -500,7 +517,7 @@ export function registerWesetupRoutes(app: Express): void {
       if (journalLinkIntegrationId) {
         upstreamUrl.searchParams.set("integrationId", journalLinkIntegrationId);
       }
-      const upstream = await fetch(upstreamUrl, {
+      const upstream = await safeFetch(upstreamUrl.toString(), {
         headers: { Authorization: `Bearer ${key}` },
         cache: "no-store",
         signal: AbortSignal.timeout(30_000),
@@ -600,7 +617,7 @@ export function registerWesetupRoutes(app: Express): void {
       const user = req.session?.userId
         ? await storage.getUserById(req.session.userId)
         : null;
-      if (user?.companyId != null && task.companyId !== user.companyId) {
+      if (!user || !userCanAccessCompany(user, task.companyId)) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
       const isAllowed = await canActOnTask(user ?? undefined, task);
@@ -724,7 +741,7 @@ export function registerWesetupRoutes(app: Express): void {
       // вызывается КАЖДЫМ завершением journal-задачи, самый
       // критичный по UX. 30s достаточно для медленного WeSetup, но
       // не висит часами.
-      const upstream = await fetch(completeUrl, {
+      const upstream = await safeFetch(completeUrl, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${key}`,
@@ -866,7 +883,7 @@ export function registerWesetupRoutes(app: Express): void {
     }
     const { baseUrl, key } = target;
     try {
-      const upstream = await fetch(
+      const upstream = await safeFetch(
         `${baseUrl}/api/integrations/tasksflow/bind-row`,
         {
           method: "POST",

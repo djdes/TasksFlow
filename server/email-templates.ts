@@ -3,14 +3,14 @@
  *
  * Table-based вёрстка — почтовики (Gmail, Outlook, mail.ru) плохо
  * дружат с fl‍ex/grid. Брендовый indigo #5566f6 как в приложении.
- * Тексты на русском. Пароль показываем только в welcome/recovery.
+ * Тексты на русском. Пароль показываем только в welcome.
  */
 
 export type EmailKind = "welcome" | "login-link" | "recovery";
 
 export interface EmailData {
   email: string;
-  /** Только для welcome/recovery. */
+  /** Только для welcome. */
   password?: string;
   /** Одноразовая ссылка «Открыть кабинет». */
   magicUrl: string;
@@ -107,13 +107,12 @@ export function renderEmail(kind: EmailKind, data: EmailData): { subject: string
       };
     case "recovery":
       return {
-        subject: "Новый пароль для TasksFlow",
+        subject: "Восстановление доступа к TasksFlow",
         html: layout(
-          heading("Новый пароль") +
-            para("Вы запросили сброс пароля. Вот новые данные для входа:") +
-            credentialsBox(data.email, data.password) +
+          heading("Восстановление доступа") +
+            para(`Нажмите кнопку, чтобы войти под ${data.email}, и задайте новый пароль в разделе «Аккаунт».`) +
             button(data.magicUrl, "Открыть кабинет →") +
-            para(`<span style="color:${MUTED};font-size:13px;">Войти можно по кнопке выше или этим паролем. Смените его в «Аккаунте».</span>`),
+            para(`<span style="color:${MUTED};font-size:13px;">Ссылка действует 7 дней и работает один раз. Пока вы сами не смените пароль, он остаётся прежним.</span>`),
         ),
       };
   }

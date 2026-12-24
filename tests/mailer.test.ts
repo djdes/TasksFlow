@@ -25,14 +25,14 @@ describe("email-templates", () => {
     expect(html).not.toMatch(/Пароль/);
   });
 
-  it("recovery содержит новый пароль", () => {
+  it("recovery — только ссылка для входа, без пароля", () => {
     const { subject, html } = renderEmail("recovery", {
       email: "ivan@firma.ru",
-      password: "NewPass99",
       magicUrl: "https://tasksflow.ru/api/auth/magic/tok",
     });
-    expect(subject).toMatch(/Новый пароль/i);
-    expect(html).toContain("NewPass99");
+    expect(subject).toMatch(/Восстановление доступа/i);
+    expect(html).toContain("/api/auth/magic/tok");
+    expect(html).not.toMatch(/Ваш пароль|Courier/);
   });
 });
 

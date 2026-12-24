@@ -20,8 +20,9 @@ import {
   canEditTaskOf,
   actorFromReq,
   canActOnTask,
-  getCompanyIdFromReq,
+  canAccessCompany,
 } from "./common";
+import { userCanAccessCompany } from "../services/task-actor";
 
 export function registerTaskPhotoRoutes(app: Express): void {
   // Загрузка фото для задачи (поддержка до 10 фотографий)
@@ -173,7 +174,7 @@ export function registerTaskPhotoRoutes(app: Express): void {
       if (!task) return res.status(404).json({ message: "Задача не найдена" });
 
       const currentUser = await storage.getUserById(req.session.userId!);
-      if (currentUser?.companyId != null && task.companyId !== currentUser.companyId) {
+      if (!currentUser || !userCanAccessCompany(currentUser, task.companyId)) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
       const isAllowed = await canActOnTask(currentUser, task);
@@ -231,8 +232,7 @@ export function registerTaskPhotoRoutes(app: Express): void {
         }
 
         // Multi-tenant scope: админ другой компании не должен загружать.
-        const adminCompanyId = await getCompanyIdFromReq(req);
-        if (adminCompanyId !== null && task.companyId !== adminCompanyId) {
+        if (!(await canAccessCompany(req, task.companyId))) {
           return res.status(404).json({ message: "Задача не найдена" });
         }
         if (!(await canEditTaskOf(req, task))) {
@@ -300,8 +300,7 @@ export function registerTaskPhotoRoutes(app: Express): void {
       }
 
       // Multi-tenant scope: админ другой компании не должен трогать.
-      const adminCompanyId = await getCompanyIdFromReq(req);
-      if (adminCompanyId !== null && task.companyId !== adminCompanyId) {
+      if (!(await canAccessCompany(req, task.companyId))) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
       if (!(await canEditTaskOf(req, task))) {
@@ -353,7 +352,7 @@ export function registerTaskPhotoRoutes(app: Express): void {
 
       // Multi-tenant scope: задача должна принадлежать компании текущего юзера.
       const currentUser = await storage.getUserById(req.session.userId!);
-      if (currentUser?.companyId != null && task.companyId !== currentUser.companyId) {
+      if (!currentUser || !userCanAccessCompany(currentUser, task.companyId)) {
         return res.status(404).json({ message: "Задача не найдена" });
       }
 

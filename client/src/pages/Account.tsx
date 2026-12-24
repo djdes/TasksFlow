@@ -39,6 +39,7 @@ export default function Account() {
   }, []);
 
   const [email, setEmail] = useState(user?.email ?? "");
+  const [emailSecret, setEmailSecret] = useState("");
   const [emailBusy, setEmailBusy] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -54,7 +55,8 @@ export default function Account() {
     e.preventDefault();
     setEmailBusy(true);
     try {
-      await apiRequest("PUT", "/api/account/email", { email });
+      await apiRequest("PUT", "/api/account/email", emailSecret ? { email, secret: emailSecret } : { email });
+      setEmailSecret("");
       await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
       toast({ title: "Email обновлён", description: email });
     } catch (err) {
@@ -198,6 +200,17 @@ export default function Account() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
+              {/* Смену почты подтверждаем: она — ещё один способ входа. */}
+              {!user?.pinResetByEmail && (
+                <Input
+                  type="password"
+                  aria-label="Текущий PIN или пароль"
+                  placeholder="Текущий PIN или пароль"
+                  autoComplete="current-password"
+                  value={emailSecret}
+                  onChange={(e) => setEmailSecret(e.target.value)}
+                />
+              )}
               <Button type="submit" disabled={!email.trim()} loading={emailBusy} loadingLabel="Сохраняем…">
                 Сохранить email
               </Button>
@@ -214,14 +227,17 @@ export default function Account() {
               <h2>Пароль</h2>
             </div>
             <form onSubmit={savePassword} className="account-form">
-              <Input
-                type="password"
-                aria-label="Текущий пароль"
-                placeholder="Текущий пароль (если уже задан)"
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-              />
+              {/* Вошли по письму — новый пароль задаётся без старого. */}
+              {!user?.pinResetByEmail && (
+                <Input
+                  type="password"
+                  aria-label="Текущий пароль"
+                  placeholder="Текущий пароль (если уже задан)"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                />
+              )}
               <Input
                 type="password"
                 aria-label="Новый пароль"

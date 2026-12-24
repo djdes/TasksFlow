@@ -219,16 +219,17 @@ describe("POST /api/auth/login-email", () => {
 });
 
 describe("POST /api/auth/recover — анти-энумерация", () => {
-  it("существующий email → 200, новый пароль + письмо recovery", async () => {
+  it("существующий email → 200, письмо со ссылкой, пароль не меняется", async () => {
     const { app } = await buildApp();
     storage.getUserByEmail.mockResolvedValue(EMAIL_USER);
 
     const r = await request(app).post("/api/auth/recover").send({ email: "ivan@firma.ru" });
 
     expect(r.status).toBe(200);
-    expect(storage.updateUserPassword).toHaveBeenCalled();
+    expect(storage.updateUserPassword).not.toHaveBeenCalled();
+    expect(storage.setMagicToken).toHaveBeenCalled();
     expect(sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "recovery" }),
+      expect.objectContaining({ kind: "recovery", data: expect.not.objectContaining({ password: expect.anything() }) }),
     );
   });
 

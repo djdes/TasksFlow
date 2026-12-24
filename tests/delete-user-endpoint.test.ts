@@ -152,11 +152,25 @@ describe("DELETE /api/users/:id — multi-tenant scope", () => {
     expect(storage.deleteUser).not.toHaveBeenCalled();
   });
 
-  it("legacy admin без companyId — может удалить любого (platform-level)", async () => {
+  it("admin без companyId (не root) — чужих не удаляет", async () => {
     const LEGACY_ADMIN: User = { ...ADMIN, companyId: null };
     const { app } = await buildApp({ sessionUserId: LEGACY_ADMIN.id });
     storage.getUserById.mockImplementation(async (id: number) => {
       if (id === LEGACY_ADMIN.id) return LEGACY_ADMIN;
+      if (id === FOREIGN_WORKER.id) return FOREIGN_WORKER;
+      return undefined;
+    });
+
+    const r = await request(app).delete(`/api/users/${FOREIGN_WORKER.id}`);
+    expect(r.status).toBe(404);
+    expect(storage.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it("root без companyId — может, как и раньше", async () => {
+    const ROOT: User = { ...ADMIN, companyId: null, isRoot: true };
+    const { app } = await buildApp({ sessionUserId: ROOT.id });
+    storage.getUserById.mockImplementation(async (id: number) => {
+      if (id === ROOT.id) return ROOT;
       if (id === FOREIGN_WORKER.id) return FOREIGN_WORKER;
       return undefined;
     });

@@ -16,6 +16,7 @@ import { publishToCompany } from "../live-events";
 import {
   actorUserId,
   TaskServiceError,
+  userCanAccessCompany,
   type TaskActor,
 } from "./task-actor";
 import { accessOf } from "../access";
@@ -45,7 +46,7 @@ async function loadTaskForPhoto(
   const currentUser = await storage.getUserById(meId!);
   // Multi-tenant scope-check: задача должна принадлежать компании
   // текущего юзера (защита от cross-tenant photo upload).
-  if (currentUser?.companyId != null && task.companyId !== currentUser.companyId) {
+  if (!currentUser || !userCanAccessCompany(currentUser, task.companyId)) {
     throw new TaskServiceError(404, "Задача не найдена");
   }
 

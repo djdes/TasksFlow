@@ -80,11 +80,11 @@ describe("PUT /api/auth/me — auth", () => {
     expect(r.status).toBe(401);
   });
 
-  it("user не найден в storage → 404", async () => {
+  it("user не найден в storage → 401", async () => {
     const { app } = await buildApp({ sessionUserId: 99 });
     storage.getUserById.mockResolvedValue(undefined);
     const r = await request(app).put("/api/auth/me").send({ name: "X" });
-    expect(r.status).toBe(404);
+    expect(r.status).toBe(401);
   });
 });
 

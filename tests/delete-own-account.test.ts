@@ -195,12 +195,12 @@ describe("DELETE /api/auth/me — edge cases", () => {
     expect(storage.deleteUser).toHaveBeenCalledWith(PLATFORM_ADMIN.id);
   });
 
-  it("user не найден в storage → 404", async () => {
+  it("user не найден в storage → 401", async () => {
     const { app } = await buildApp({ sessionUserId: 99 });
     storage.getUserById.mockResolvedValue(undefined);
 
     const r = await request(app).delete("/api/auth/me");
-    expect(r.status).toBe(404);
+    expect(r.status).toBe(401);
     expect(storage.deleteUser).not.toHaveBeenCalled();
   });
 });

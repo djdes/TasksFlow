@@ -196,5 +196,19 @@ describe("запрос с ключом идёт без cookie-сессии", () 
     expect(isDeniedForApiKey("/api/authors")).toBe(false);
     expect(isDeniedForApiKey("/api/roles")).toBe(false);
     expect(isDeniedForApiKey("/api/users/7")).toBe(false);
+    // Маршруты Express не различают регистр — список тоже.
+    expect(isDeniedForApiKey("/API/Auth/me")).toBe(true);
+    expect(isDeniedForApiKey("/Api/Account/password")).toBe(true);
+    expect(isDeniedForApiKey("/api/ROOT/companies")).toBe(true);
+  });
+
+  it.each([
+    ["put", "/API/account/password"],
+    ["post", "/Api/Billing/checkout"],
+    ["get", "/api/AUTH/me"],
+  ] as const)("регистр адреса не открывает закрытое: %s %s → 403", async (method, path) => {
+    const r = await request(await buildAppWithRealSession())[method](path).set(auth);
+    expect(r.status).toBe(403);
+    expect(r.headers["set-cookie"]).toBeUndefined();
   });
 });
