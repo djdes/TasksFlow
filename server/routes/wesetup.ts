@@ -108,6 +108,9 @@ export async function resolveWesetupTarget(req: Request): Promise<WesetupTargetR
   if (userId) {
     const u = await storage.getUserById(userId);
     companyId = u?.companyId ?? null;
+  } else if (req.apiKey) {
+    // Интеграция по API-ключу без сессии (выполнение задач) — компания ключа.
+    companyId = req.apiKey.companyId;
   }
   let company: Company | undefined;
   if (companyId) {
