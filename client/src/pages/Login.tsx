@@ -20,6 +20,7 @@ import { ApiError } from "@/lib/queryClient";
 import { PhoneInput } from "@/components/PhoneInput";
 import { AuthShell } from "@/components/AuthShell";
 import { PinFlow, type PinSubmitError } from "@/components/PinFlow";
+import { TermsNote } from "@/components/LegalConsent";
 
 const formSchema = loginSchema.pick({ phone: true });
 
@@ -151,6 +152,7 @@ export default function Login() {
               setStepError(null);
             }}
           />
+          {step === "setup" && <TermsNote action="Задавая PIN" />}
         </div>
       </AuthShell>
     );

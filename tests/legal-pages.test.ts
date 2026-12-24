@@ -40,7 +40,7 @@ const FULL_ENV = {
 };
 const SLUGS = ["privacy", "consent", "terms", "offer"] as const;
 // Дата редакции из файла (frontmatter updated), пока не задан LEGAL_UPDATED_AT.
-const FILE_DATES: Record<(typeof SLUGS)[number], string> = { privacy: "2026-10-23", consent: "2026-10-23", terms: "2026-11-01", offer: "2026-11-01" };
+const FILE_DATES: Record<(typeof SLUGS)[number], string> = { privacy: "2026-12-24", consent: "2026-10-23", terms: "2026-12-24", offer: "2026-12-24" };
 const originalEnv = { ...process.env };
 
 afterEach(() => {
@@ -143,7 +143,7 @@ describe("SSR документов", () => {
     const data = loadLegalData("privacy", {});
     const r = render("/privacy", data, ORIGIN);
     expect(r.appHtml).toContain("Политика обработки персональных данных");
-    expect(r.appHtml).toContain("Редакция от 23 октября 2026");
+    expect(r.appHtml).toContain("Редакция от 24 декабря 2026");
     expect(r.appHtml).toContain('aria-current="page"');
     expect(r.appHtml).toContain("Оператор и контакты");
     expect(r.appHtml).toContain("mailto:support@tasksflow.ru");

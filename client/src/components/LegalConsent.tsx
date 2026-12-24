@@ -85,6 +85,7 @@ export function TermsNote({ action = "Продолжая" }: { action?: string }
       <a href="/terms" target="_blank" rel="noopener" className={linkCls}>
         пользовательское соглашение
       </a>
+      , в том числе запрет копировать сервис
     </p>
   );
 }
