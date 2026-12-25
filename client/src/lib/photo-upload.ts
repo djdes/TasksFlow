@@ -1,5 +1,6 @@
 import { ApiError, fetchOrFriendlyError } from "@/lib/queryClient";
 import { preparePhoto, stampText } from "@/lib/photo-prep";
+import { isHumanCheck } from "@/lib/human-check";
 import { classifyStatus, enqueueUpload, queueAvailable, type QueuedUpload, type SendResult } from "@/lib/upload-queue";
 
 /** POST фото к задаче или к пункту чек-листа. */
@@ -45,18 +46,23 @@ export async function uploadTaskPhoto<T>(args: {
     throw err;
   }
   if (res.ok) return { queued: false, data: (await res.json()) as T };
-  if (classifyStatus(res.status) === "retry" && queueAvailable()) {
+  if ((await sendResult(res)) === "retry" && queueAvailable()) {
     await enqueueUpload({ taskId: args.taskId, itemId, blob: prepared, name: prepared.name });
     return { queued: true };
   }
   throw new ApiError(await errorMessage(res), res.status);
 }
 
+/** «Подтвердите, что это вы» — фото не теряем, уйдёт после подтверждения. */
+async function sendResult(res: Response): Promise<SendResult> {
+  return (await isHumanCheck(res)) ? "retry" : classifyStatus(res.status);
+}
+
 /** Отправка одного фото из очереди. */
 export async function sendQueued(item: QueuedUpload): Promise<SendResult> {
   try {
     const res = await postTaskPhoto(item.taskId, item.blob, item.name, item.itemId);
-    return classifyStatus(res.status);
+    return await sendResult(res);
   } catch {
     return "retry";
   }

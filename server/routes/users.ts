@@ -23,7 +23,10 @@ import {
   resolveRoleGrant,
   canResetPinByEmail,
   getCompanyIdFromReq,
+  canAccessCompany,
+  signOutUser,
 } from "./common";
+import { userCanAccessCompany } from "../services/task-actor";
 
 // PIN администратора меняет только он сам: иначе второй админ или
 // интеграция по API-ключу могли бы забрать его аккаунт.
@@ -46,9 +49,19 @@ export async function findCompanyUser(req: Request, userId: number) {
   if (!Number.isInteger(userId) || userId <= 0) return null;
   const target = await storage.getUserById(userId);
   if (!target) return null;
-  const companyId = await getCompanyIdFromReq(req);
-  if (companyId !== null && target.companyId !== companyId) return null;
+  if (!(await canAccessCompany(req, target.companyId))) return null;
   return target;
+}
+
+/**
+ * PIN администратора меняет только он сам. Исключение — первый PIN
+ * администратору, у которого его ещё нет: по одному номеру телефона он не
+ * войдёт, и PIN задаёт другой администратор компании.
+ */
+async function canSetFirstAdminPin(req: Request, target: User): Promise<boolean> {
+  if (req.apiKey || target.pinHash) return false;
+  const me = await storage.getUserById(req.session.userId!);
+  return !!me?.isAdmin;
 }
 
 /**
@@ -138,7 +151,7 @@ export function registerUserRoutes(app: Express): void {
       if (!targetUser) {
         return res.status(404).json({ message: "User not found" });
       }
-      if (callerCompanyId !== null && targetUser.companyId !== callerCompanyId) {
+      if (!(await canAccessCompany(req, targetUser.companyId))) {
         return res.status(404).json({ message: "User not found" });
       }
 
@@ -303,9 +316,13 @@ export function registerUserRoutes(app: Express): void {
       const { pin } = z.object({ pin: newPinSchema }).parse(req.body);
       const target = await findCompanyUser(req, Number(req.params.id));
       if (!target) return res.status(404).json({ message: "Пользователь не найден" });
-      if (target.isAdmin) return res.status(403).json({ message: ADMIN_PIN_OWN_ONLY });
+      if (target.isAdmin && !(await canSetFirstAdminPin(req, target))) {
+        return res.status(403).json({ message: ADMIN_PIN_OWN_ONLY });
+      }
       if (!(await canTouchUser(req, target))) return res.status(403).json({ message: NOT_YOUR_PEOPLE });
       const updated = await storage.setUserPin(target.id, hashPin(pin));
+      // Новый PIN — прежние входы этого человека закрываются.
+      await signOutUser(target.id, target.id === req.session?.userId ? req.sessionID : undefined);
       await rememberPin(target.id, pin, req.session?.userId ?? null);
       void notifyPinEvent(target, "Руководитель задал вам новый PIN для входа в TasksFlow.");
       res.json(updated ?? target);
@@ -348,6 +365,7 @@ export function registerUserRoutes(app: Express): void {
       if (target.isAdmin) return res.status(403).json({ message: ADMIN_PIN_OWN_ONLY });
       if (!(await canTouchUser(req, target))) return res.status(403).json({ message: NOT_YOUR_PEOPLE });
       const updated = await storage.setUserPin(target.id, null);
+      await signOutUser(target.id, target.id === req.session?.userId ? req.sessionID : undefined);
       res.json(updated ?? target);
     } catch (err: any) {
       console.error("Error clearing user PIN:", err);
@@ -376,6 +394,8 @@ export function registerUserRoutes(app: Express): void {
         }
       }
       const updated = await storage.setUserPin(me.id, hashPin(input.newPin));
+      // Другие устройства выходят, это остаётся.
+      await signOutUser(me.id, req.sessionID);
       void notifyPinEvent(me, "PIN для входа в TasksFlow изменён. Если это были не вы, сообщите руководителю.");
       res.json(updated ?? me);
     } catch (err: any) {
@@ -400,7 +420,7 @@ export function registerUserRoutes(app: Express): void {
 
       // Multi-tenant scope: админ может править только своих юзеров.
       const currentUser = await storage.getUserById(req.session.userId!);
-      if (currentUser?.companyId != null && existingUser.companyId !== currentUser.companyId) {
+      if (!currentUser || !userCanAccessCompany(currentUser, existingUser.companyId)) {
         return res.status(404).json({ message: "Пользователь не найден" });
       }
 
@@ -473,7 +493,7 @@ export function registerUserRoutes(app: Express): void {
         return res.status(404).json({ message: "Пользователь не найден" });
       }
       const currentUser = await storage.getUserById(req.session.userId!);
-      if (currentUser?.companyId != null && targetUser.companyId !== currentUser.companyId) {
+      if (!currentUser || !userCanAccessCompany(currentUser, targetUser.companyId)) {
         return res.status(404).json({ message: "Пользователь не найден" });
       }
       if (!(await canTouchUser(req, targetUser))) {
@@ -521,10 +541,7 @@ export function registerUserRoutes(app: Express): void {
       // Шаблон выровнен с /reset-balance — если у админа нет
       // companyId, считаем его платформенным и разрешаем; иначе
       // требуем match.
-      if (
-        currentUser?.companyId != null &&
-        userToDelete.companyId !== currentUser.companyId
-      ) {
+      if (!currentUser || !userCanAccessCompany(currentUser, userToDelete.companyId)) {
         return res.status(404).json({ message: "Пользователь не найден" });
       }
       if (!(await canTouchUser(req, userToDelete))) {

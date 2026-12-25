@@ -29,7 +29,9 @@ const KEY_DENIED = [
 ];
 
 export function isDeniedForApiKey(path: string): boolean {
-  return KEY_DENIED.some((prefix) => path === prefix || path.startsWith(prefix + "/"));
+  // Express сопоставляет маршруты без учёта регистра — и список тоже.
+  const lower = path.toLowerCase();
+  return KEY_DENIED.some((prefix) => lower === prefix || lower.startsWith(prefix + "/"));
 }
 
 const STATELESS = Symbol("stateless-session");
@@ -58,7 +60,7 @@ export function isStatelessSession(session: unknown): boolean {
 
 /** Ставится до express-session (server/index.ts). */
 export function apiKeyWithoutSession(req: Request, res: Response, next: NextFunction) {
-  if (!req.path.startsWith("/api/") || !extractBearerKey(req)) return next();
+  if (!req.path.toLowerCase().startsWith("/api/") || !extractBearerKey(req)) return next();
   if (isDeniedForApiKey(req.path)) {
     return res.status(403).json({ message: "Через API-ключ это недоступно — только в кабинете" });
   }

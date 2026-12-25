@@ -4,7 +4,7 @@ import type { Express } from "express";
 import { storage } from "../storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
-import { requireAuth, requireAdmin, requireAuthOrApiKey, getCompanyIdFromReq } from "./common";
+import { requireAuth, requireAdmin, requireAuthOrApiKey, canAccessCompany, getCompanyIdFromReq } from "./common";
 
 export function registerWorkerRoutes(app: Express): void {
   // Workers
@@ -33,8 +33,7 @@ export function registerWorkerRoutes(app: Express): void {
       if (!worker) {
         return res.status(404).json({ message: 'Сотрудник не найден' });
       }
-      const companyId = await getCompanyIdFromReq(req);
-      if (companyId !== null && worker.companyId !== companyId) {
+      if (!(await canAccessCompany(req, worker.companyId))) {
         return res.status(404).json({ message: 'Сотрудник не найден' });
       }
       res.json(worker);
@@ -74,8 +73,7 @@ export function registerWorkerRoutes(app: Express): void {
       if (!existing) {
         return res.status(404).json({ message: 'Сотрудник не найден' });
       }
-      const companyId = await getCompanyIdFromReq(req);
-      if (companyId !== null && existing.companyId !== companyId) {
+      if (!(await canAccessCompany(req, existing.companyId))) {
         return res.status(404).json({ message: 'Сотрудник не найден' });
       }
       const worker = await storage.updateWorker(Number(req.params.id), input);
@@ -102,8 +100,7 @@ export function registerWorkerRoutes(app: Express): void {
       if (!existing) {
         return res.status(204).send();
       }
-      const companyId = await getCompanyIdFromReq(req);
-      if (companyId !== null && existing.companyId !== companyId) {
+      if (!(await canAccessCompany(req, existing.companyId))) {
         return res.status(404).json({ message: 'Сотрудник не найден' });
       }
       await storage.deleteWorker(Number(req.params.id));

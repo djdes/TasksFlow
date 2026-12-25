@@ -20,6 +20,7 @@ import {
   userLoginLinks,
   userPinReveal,
   jobDescriptions,
+  pushSubscriptions,
   type Worker,
   type InsertWorker,
   type Task,
@@ -110,6 +111,12 @@ export interface IStorage {
   resetUserBalance(id: number): Promise<User | undefined>;
   setManagedWorkers(userId: number, workerIds: number[]): Promise<User | undefined>;
   deleteUser(id: number): Promise<void>;
+  /**
+   * Завершает сессии человека (и «просмотр за пользователя»). Без keepSid —
+   * ещё и подписки push; с keepSid текущая сессия и подписки остаются.
+   * Возвращает число завершённых сессий.
+   */
+  endUserSessions(userId: number, keepSid?: string): Promise<number>;
   /** Роль человека: админ или своя роль компании (null — «Сотрудник»). */
   setUserRole(id: number, role: { isAdmin: boolean; roleId: number | null }): Promise<User | undefined>;
   /** Личные настройки уведомлений (JSON shared/notify.ts). */
@@ -792,6 +799,20 @@ export class DatabaseStorage implements IStorage {
     await db.delete(jobDescriptions).where(eq(jobDescriptions.userId, id)).catch(() => {});
     // Удаляем пользователя
     await db.delete(users).where(eq(users.id, id));
+    // Его входы и push-подписки — тоже: сессия удалённого не должна жить.
+    await this.endUserSessions(id).catch(() => {});
+  }
+
+  async endUserSessions(userId: number, keepSid?: string): Promise<number> {
+    // express-session хранит JSON.stringify(session) без пробелов: "userId":213 , или }.
+    const mine = sql`(data LIKE ${`%"userId":${userId},%`} OR data LIKE ${`%"userId":${userId}}%`} OR data LIKE ${`%"impersonatorId":${userId},%`} OR data LIKE ${`%"impersonatorId":${userId}}%`})`;
+    const [result] = await db.execute(
+      keepSid ? sql`DELETE FROM sessions WHERE ${mine} AND sid <> ${keepSid}` : sql`DELETE FROM sessions WHERE ${mine}`,
+    );
+    if (!keepSid) {
+      await db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+    }
+    return Number((result as { affectedRows?: number }).affectedRows ?? 0);
   }
 
   // ===================== WORKERS =====================
@@ -1149,10 +1170,12 @@ export class DatabaseStorage implements IStorage {
         claimedByWorkerId: tasks.claimedByWorkerId,
       })
       .from(tasks)
+      // Без компании — только задачи без компании, а не все подряд.
       .where(
-        args.companyId !== null
-          ? and(eq(tasks.companyId, args.companyId), eq(tasks.isCompleted, false))
-          : eq(tasks.isCompleted, false)
+        and(
+          args.companyId !== null ? eq(tasks.companyId, args.companyId) : isNull(tasks.companyId),
+          eq(tasks.isCompleted, false),
+        ),
       );
 
     let claimed = 0;

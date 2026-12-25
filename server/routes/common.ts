@@ -6,16 +6,17 @@ import path from "path";
 import crypto from "node:crypto";
 import { existsSync, mkdirSync } from "fs";
 import { storage } from "../storage";
-import { type Company, type User } from "@shared/schema";
+import { logger } from "../logger";
+import { type Company, type Task, type User } from "@shared/schema";
 import { requireApiKey, extractBearerKey } from "../api-keys";
 import { isStatelessSession } from "../api-key-session";
 import { lockRemaining, nowSec } from "../pin-auth";
 import { parseNotifySettings } from "@shared/notify";
 import { parsePhotoSettings } from "@shared/photo-settings";
 import { companyPlan, planLimitsEnforced } from "../plan-limits";
-import { type TaskActor } from "../services/task-actor";
+import { type TaskActor, userCanAccessCompany } from "../services/task-actor";
 import { accessOf } from "../access";
-import { canAssignTo, isTaskAdmin, parseAccessSettings, type AccessRole } from "@shared/roles";
+import { canAssignTo, canReviewTask, canSeeWorker, isTaskAdmin, parseAccessSettings, type AccessRole } from "@shared/roles";
 import { parseTaskBonus } from "@shared/task-bonus";
 
 // Настройка загрузки файлов
@@ -114,15 +115,87 @@ export async function sessionFromApiKey(req: Request, res: Response): Promise<bo
   return true;
 }
 
+/** Уничтожает сессию запроса (у заглушки API-ключа и в тестах её нет). */
+export function destroySession(req: Request): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof req.session?.destroy !== "function") return resolve();
+    req.session.destroy(() => resolve());
+  });
+}
+
+/**
+ * Пользователь текущей сессии. Удалён (или сессии нет) — ответ 401, а
+ * «мёртвая» сессия уничтожается: иначе она жила бы дальше, и проверки
+ * компании при companyId === null пропускали бы чужие данные.
+ * null — ответ уже отправлен.
+ */
+export async function loadSessionUser(req: Request, res: Response): Promise<User | null> {
+  const userId = req.session.userId;
+  if (userId) {
+    const user = await storage.getUserById(userId);
+    if (user) return user;
+    await destroySession(req);
+  }
+  res.status(401).json({ message: "Требуется авторизация" });
+  return null;
+}
+
+/** Выход человека на всех устройствах. Сбой не отменяет само действие. */
+export async function signOutUser(userId: number, keepSid?: string): Promise<void> {
+  try {
+    await storage.endUserSessions(userId, keepSid);
+  } catch (err) {
+    logger.error(
+      { userId, err: err instanceof Error ? err.message : String(err) },
+      "[sessions] не удалось завершить сессии",
+    );
+  }
+}
+
+/**
+ * Принадлежит ли запись компании запроса. Нет компании — значит, нет и
+ * доступа; исключение одно: root без своей компании, как и раньше.
+ */
+export async function canAccessCompany(
+  req: Request,
+  companyId: number | null | undefined,
+): Promise<boolean> {
+  if (req.apiKey) return companyId === req.apiKey.companyId;
+  const userId = req.session?.userId;
+  const user = userId ? await storage.getUserById(userId) : undefined;
+  return !!user && userCanAccessCompany(user, companyId);
+}
+
+/**
+ * Может ли запрос читать эту задачу: своя компания и для людей — тот же
+ * круг, что в списке задач (canSeeWorker), плюс тот, кто её принимает или
+ * сделал за коллегу.
+ */
+export async function canReadTask(
+  req: Request,
+  task: Pick<Task, "companyId" | "workerId" | "verifierWorkerId" | "claimedByWorkerId">,
+): Promise<boolean> {
+  if (!(await canAccessCompany(req, task.companyId))) return false;
+  if (req.apiKey) return true;
+  const me = await storage.getUserById(req.session.userId!);
+  if (!me) return false;
+  if (me.isAdmin || me.isRoot) return true;
+  const access = await accessOf(me);
+  return (
+    canSeeWorker(access, task.workerId) ||
+    task.verifierWorkerId === me.id ||
+    task.claimedByWorkerId === me.id ||
+    canReviewTask(access, task)
+  );
+}
+
 // Middleware для проверки авторизации
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   try {
     if (!(await sessionFromApiKey(req, res))) return;
+    if (!(await loadSessionUser(req, res))) return;
   } catch (err) {
     return next(err);
-  }
-  if (!req.session.userId) {
-    return res.status(401).json({ message: "Требуется авторизация" });
   }
   next();
 }
@@ -131,15 +204,13 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 export async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   try {
     if (!(await sessionFromApiKey(req, res))) return;
+    const user = await loadSessionUser(req, res);
+    if (!user) return;
+    if (!user.isAdmin) {
+      return res.status(403).json({ message: "Требуются права администратора" });
+    }
   } catch (err) {
     return next(err);
-  }
-  if (!req.session.userId) {
-    return res.status(401).json({ message: "Требуется авторизация" });
-  }
-  const user = await storage.getUserById(req.session.userId);
-  if (!user || !user.isAdmin) {
-    return res.status(403).json({ message: "Требуются права администратора" });
   }
   next();
 }
@@ -152,12 +223,14 @@ export async function requireRoot(req: Request, res: Response, next: NextFunctio
   if (extractBearerKey(req)) {
     return res.status(403).json({ message: "Доступ только для root" });
   }
-  if (!req.session.userId) {
-    return res.status(401).json({ message: "Требуется авторизация" });
-  }
-  const user = await storage.getUserById(req.session.userId);
-  if (!user || !user.isRoot) {
-    return res.status(403).json({ message: "Доступ только для root" });
+  try {
+    const user = await loadSessionUser(req, res);
+    if (!user) return;
+    if (!user.isRoot) {
+      return res.status(403).json({ message: "Доступ только для root" });
+    }
+  } catch (err) {
+    return next(err);
   }
   next();
 }
@@ -188,24 +261,20 @@ export async function requireAdminOrManagerOrApiKey(
   if (extractBearerKey(req)) {
     return requireApiKey(req, res, next);
   }
-  if (!req.session.userId) {
-    return res.status(401).json({ message: "Требуется авторизация" });
+  try {
+    const user = await loadSessionUser(req, res);
+    if (!user) return;
+    // Руководитель из WeSetup (даже с пустым [] подчинённых) или своя роль
+    // с правом «Ставит задачи» — shared/roles.ts.
+    if (!user.isAdmin && !(await accessOf(user)).manageTasks) {
+      return res
+        .status(403)
+        .json({ message: "Только админ или руководитель может управлять задачами" });
+    }
+  } catch (err) {
+    return next(err);
   }
-  const user = await storage.getUserById(req.session.userId);
-  if (!user) {
-    return res.status(401).json({ message: "Пользователь не найден" });
-  }
-  if (user.isAdmin) {
-    return next();
-  }
-  // Руководитель из WeSetup (даже с пустым [] подчинённых) или своя роль
-  // с правом «Ставит задачи» — shared/roles.ts.
-  if ((await accessOf(user)).manageTasks) {
-    return next();
-  }
-  return res
-    .status(403)
-    .json({ message: "Только админ или руководитель может управлять задачами" });
+  next();
 }
 
 /**
@@ -215,20 +284,15 @@ export async function requireAdminOrManagerOrApiKey(
 export async function requireUserManager(req: Request, res: Response, next: NextFunction) {
   try {
     if (!(await sessionFromApiKey(req, res))) return;
+    const user = await loadSessionUser(req, res);
+    if (!user) return;
+    if (!user.isAdmin && !(await accessOf(user)).manageUsers) {
+      return res.status(403).json({ message: "Добавлять и менять сотрудников может админ или руководитель" });
+    }
   } catch (err) {
     return next(err);
   }
-  if (!req.session.userId) {
-    return res.status(401).json({ message: "Требуется авторизация" });
-  }
-  const user = await storage.getUserById(req.session.userId);
-  if (!user) {
-    return res.status(401).json({ message: "Пользователь не найден" });
-  }
-  if (user.isAdmin || (await accessOf(user)).manageUsers) {
-    return next();
-  }
-  return res.status(403).json({ message: "Добавлять и менять сотрудников может админ или руководитель" });
+  next();
 }
 
 export async function requireUserManagerOrApiKey(req: Request, res: Response, next: NextFunction) {
@@ -245,17 +309,15 @@ export async function requireUserManagerOrApiKey(req: Request, res: Response, ne
 export async function requireTaskManager(req: Request, res: Response, next: NextFunction) {
   try {
     if (!(await sessionFromApiKey(req, res))) return;
+    const user = await loadSessionUser(req, res);
+    if (!user) return;
+    if (!user.isAdmin && !(await accessOf(user)).manageTasks) {
+      return res.status(403).json({ message: "Требуются права администратора" });
+    }
   } catch (err) {
     return next(err);
   }
-  if (!req.session.userId) {
-    return res.status(401).json({ message: "Требуется авторизация" });
-  }
-  const user = await storage.getUserById(req.session.userId);
-  if (user && (user.isAdmin || (await accessOf(user)).manageTasks)) {
-    return next();
-  }
-  return res.status(403).json({ message: "Требуются права администратора" });
+  next();
 }
 
 /** Может править эту задачу: админ — любую, руководитель — в своём круге. */

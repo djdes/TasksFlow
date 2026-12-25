@@ -34,6 +34,7 @@ async function buildApp() {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 beforeEach(() => {
@@ -107,6 +108,27 @@ describe("PUT /api/companies/me", () => {
     // ожидал точно "http://" — устарел после изменения формулировки.
     expect(response.body.message).toMatch(/http/i);
     expect(storage.updateCompany).not.toHaveBeenCalled();
+  });
+
+  it("в production сохранённый http:// публичного WeSetup переводится на https, а не срывает сохранение", async () => {
+    const { app } = await buildApp();
+    storage.getUserById.mockResolvedValue(admin);
+    storage.updateCompany.mockResolvedValue({ id: 42, name: "Кафе", createdAt: 1 });
+    vi.stubEnv("NODE_ENV", "production");
+
+    const response = await request(app)
+      .put("/api/companies/me")
+      .send({ name: "Кафе", wesetupBaseUrl: "http://wesetup.ru/" });
+
+    expect(response.status).toBe(200);
+    expect(storage.updateCompany).toHaveBeenCalledWith(42, { name: "Кафе", wesetupBaseUrl: "https://wesetup.ru" });
+
+    const internal = await request(app)
+      .put("/api/companies/me")
+      .send({ name: "Кафе", wesetupBaseUrl: "http://127.0.0.1:3000" });
+    expect(internal.status).toBe(400);
+    expect(internal.body.field).toBe("wesetupBaseUrl");
+    expect(storage.updateCompany).toHaveBeenCalledTimes(1);
   });
 
   it("расписание: дни и «ночь», которых нет в запросе (старый кабинет), не стираются", async () => {

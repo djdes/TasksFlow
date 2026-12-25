@@ -292,7 +292,7 @@ export function registerBillingRoutes(app: Express, deps: Deps): void {
     const id = Number(req.params.id);
     const order = Number.isInteger(id) && id > 0 ? await billing.store.getOrder(id) : null;
     const companyId = user.isRoot ? null : user.isAdmin ? await deps.getCompanyIdFromReq(req) : null;
-    if (!order || (!user.isRoot && order.companyId !== companyId)) {
+    if (!order || (!user.isRoot && (companyId === null || order.companyId !== companyId))) {
       res.status(404).json({ message: "Документ не найден" });
       return null;
     }

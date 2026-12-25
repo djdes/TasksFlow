@@ -12,7 +12,8 @@ const MobileDialogContext = React.createContext(false)
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect
 
-function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
+/** dismissible={false} — шторку на телефоне не смахнуть; окну на ПК это запрещают события DialogContent. */
+function Dialog({ dismissible, ...props }: React.ComponentProps<typeof DialogPrimitive.Root> & { dismissible?: boolean }) {
   const liveMobile = useIsMobile()
   // Пока окно открыто, режим (шторка или диалог) не меняется. Иначе поворот
   // телефона через 768px пересоздаёт корень, и введённое в форму пропадает.
@@ -22,7 +23,7 @@ function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
   }, [props.open, liveMobile])
   const mobile = props.open ? lockedMobile : liveMobile
   return <MobileDialogContext.Provider value={mobile}>
-    {mobile ? <Drawer.Root {...props} shouldScaleBackground={false} noBodyStyles
+    {mobile ? <Drawer.Root {...props} dismissible={dismissible} shouldScaleBackground={false} noBodyStyles
       repositionInputs closeThreshold={0.18} autoFocus /> : <DialogPrimitive.Root {...props} />}
   </MobileDialogContext.Provider>
 }

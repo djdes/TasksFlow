@@ -16,10 +16,9 @@ import { validateEmailForAuth, normalizeEmail, isEmailFormat } from "../email-va
 import {
   hashPassword,
   verifyPassword,
-  generatePassword,
   generateMagicToken,
 } from "../crypto-password";
-import { sendMail } from "../mailer";
+import { sendMail, sendNoticeMail } from "../mailer";
 import { autoRegisterByEmail, MAGIC_TTL_SEC } from "../auto-register";
 import {
   checkPin,
@@ -31,11 +30,99 @@ import {
 } from "../pin-auth";
 import { newPinSchema } from "@shared/pin";
 import { getPublicTasksflowBaseUrl } from "../public-urls";
-import { accessWithApproval } from "../access";
+import { accessWithApproval, isPrivilegedAccount } from "../access";
 import { notifyPrefsInputSchema, parseNotifyPrefs } from "@shared/notify";
-import { requireAuth, canResetPinByEmail } from "./common";
+import { getTelegramRuntime } from "../telegram";
+import { loadTelegramConfig } from "../telegram/config";
+import { maskEmail } from "../security/mask";
+import { notifyCompanyAdmins } from "../security/notify-admins";
+import { requireAuth, canResetPinByEmail, destroySession, signOutUser } from "./common";
+import type { Request } from "express";
+import type { User } from "@shared/schema";
+
+const PIN_CLAIM_TELEGRAM =
+  "Для этого аккаунта PIN по одному номеру телефона не задаётся. Мы отправили ссылку для входа вам в Telegram.";
+// Ответ виден без входа — сам адрес не называем.
+const PIN_CLAIM_EMAIL =
+  "Для этого аккаунта PIN по одному номеру телефона не задаётся. Мы отправили ссылку для входа на почту этого аккаунта. Нет доступа к почте — попросите другого администратора компании задать вам PIN. Не получается — напишите на support@tasksflow.ru.";
+const PIN_CLAIM_SEND_FAILED =
+  "Не удалось отправить ссылку для входа. Попробуйте ещё раз чуть позже или попросите другого администратора компании задать вам PIN. Не получается — напишите на support@tasksflow.ru.";
+
+/** Ссылка из Telegram живёт меньше письма: её открывают сразу. */
+const TG_LINK_TTL_SEC = 30 * 60;
+const TG_LINK_COOLDOWN_SEC = 5 * 60;
+/** Ссылку входа по одному номеру шлём не чаще раза в минуту на аккаунт. */
+const LINK_RESEND_MS = 60_000;
+
+type LinkChannel = "telegram" | "email";
+
+/** Есть ли личный чат с ботом, куда можно написать. */
+function hasTelegramChat(user: User): boolean {
+  if (!user.tgChatId || !user.tgStartedAt) return false;
+  if (getTelegramRuntime()) return true;
+  // Бот настроен, но ещё не подключился: это временный сбой, а не отсутствие канала.
+  const config = loadTelegramConfig();
+  return config !== null && config.mode !== "off";
+}
 
 export function registerAuthRoutes(app: Express): void {
+  const tgLinkSentAt = new Map<number, number>();
+
+  /** Вход для аккаунта с правами без PIN: ссылка в его личный Telegram. */
+  async function sendTelegramLoginLink(req: Request, user: User): Promise<boolean> {
+    const runtime = getTelegramRuntime();
+    if (!runtime || !user.tgChatId || !user.tgStartedAt) return false;
+    const now = nowSec();
+    if ((tgLinkSentAt.get(user.id) ?? 0) > now - TG_LINK_COOLDOWN_SEC) return true;
+    try {
+      const token = generateMagicToken();
+      await storage.setMagicToken(user.id, token, now + TG_LINK_TTL_SEC);
+      const url = `${getPublicTasksflowBaseUrl(req)}/api/auth/magic/${token}`;
+      await runtime.client.sendMessage({
+        chat_id: user.tgChatId,
+        text: `Вход в TasksFlow: ${url}\nСсылка действует 30 минут и работает один раз. Если это были не вы, не открывайте её.`,
+      });
+      tgLinkSentAt.set(user.id, now);
+      return true;
+    } catch (err) {
+      console.error("[auth] telegram login link failed", err instanceof Error ? err.message : err);
+      return false;
+    }
+  }
+
+  async function deliverLoginLink(req: Request, user: User): Promise<LinkChannel | null> {
+    if (await sendTelegramLoginLink(req, user)) return "telegram";
+    if (!user.email) return null;
+    try {
+      const token = generateMagicToken();
+      await storage.setMagicToken(user.id, token, nowSec() + MAGIC_TTL_SEC);
+      await sendMail({
+        to: user.email,
+        kind: "login-link",
+        data: { email: user.email, magicUrl: `${getPublicTasksflowBaseUrl(req)}/api/auth/magic/${token}` },
+      });
+      return "email";
+    } catch (err) {
+      console.error("[auth] login-link mail failed", err instanceof Error ? err.message : err);
+      return null;
+    }
+  }
+
+  // Повторы и параллельные запросы в течение минуты получают итог уже идущей отправки.
+  const linkSends = new Map<number, { at: number; result: Promise<LinkChannel | null> }>();
+
+  function sendLoginLink(req: Request, user: User): Promise<LinkChannel | null> {
+    const last = linkSends.get(user.id);
+    if (last && Date.now() - last.at < LINK_RESEND_MS) return last.result;
+    const result = deliverLoginLink(req, user).then((channel) => {
+      // Неудачную отправку можно повторить сразу.
+      if (!channel) linkSends.delete(user.id);
+      return channel;
+    });
+    linkSends.set(user.id, { at: Date.now(), result });
+    return result;
+  }
+
   // Auth
   // Вход по телефону — в два шага: номер, затем PIN. Без PIN ответ
   // говорит, какой шаг дальше: { step: "pin" } — ввести PIN,
@@ -58,6 +145,22 @@ export function registerAuthRoutes(app: Express): void {
       }
 
       if (!user.pinHash) {
+        // Первый PIN по одному номеру задаёт только обычный сотрудник:
+        // зная телефон администратора или руководителя, войти нельзя.
+        // Отказываем, только когда есть другой путь входа: без почты и
+        // Telegram аккаунт остался бы закрытым. Если отправить ссылку не
+        // вышло, PIN по номеру всё равно не задаём — пусть повторят.
+        if ((await isPrivilegedAccount(user)) && (user.email || hasTelegramChat(user))) {
+          const channel = await sendLoginLink(req, user);
+          if (!channel) {
+            return res.status(503).json({ code: "login_link_failed", field: "phone", message: PIN_CLAIM_SEND_FAILED });
+          }
+          return res.status(403).json({
+            code: "pin_claim_forbidden",
+            field: "phone",
+            message: channel === "telegram" ? PIN_CLAIM_TELEGRAM : PIN_CLAIM_EMAIL,
+          });
+        }
         if (!input.pin) return res.json({ step: "setup" });
         const parsed = newPinSchema.safeParse(input.pin);
         if (!parsed.success) {
@@ -70,6 +173,10 @@ export function registerAuthRoutes(app: Express): void {
           return res.status(409).json({ step: "pin", field: "pin", message: "PIN уже задан. Введите его, чтобы войти." });
         }
         void notifyPinEvent(user, "PIN для входа в TasksFlow задан. Если это были не вы, сообщите руководителю.");
+        void notifyCompanyAdmins(user.companyId, {
+          title: "Задан первый PIN по номеру телефона",
+          text: `Для сотрудника «${user.name ?? "без имени"}» (${user.phone ?? "без телефона"}) впервые задан PIN входа. Если это был не он, сбросьте PIN в разделе «Сотрудники».`,
+        });
         req.session.userId = user.id;
         req.session.emailAuthAt = undefined;
         return res.json((await storage.getUserById(user.id)) ?? user);
@@ -114,7 +221,10 @@ export function registerAuthRoutes(app: Express): void {
       }
       
       const user = await storage.getUserById(req.session.userId);
-      if (!user) return res.json(null);
+      if (!user) {
+        await destroySession(req);
+        return res.json(null);
+      }
       // user уже содержит isRoot (колонка) — UI показывает root-раздел по нему.
       // access — права по роли (shared/roles.ts): кабинет строит меню и
       // кнопки по ним, а не пересчитывает роль сам.
@@ -232,15 +342,15 @@ export function registerAuthRoutes(app: Express): void {
     }
   });
 
-  // Сброс пароля: новый пароль + magic-токен на почту. Всегда 200 (анти-энумерация).
+  // Восстановление доступа: одноразовая ссылка на почту. Пароль не меняется,
+  // пока человек сам не войдёт по ссылке и не задаст новый. Всегда 200
+  // (анти-энумерация).
   app.post("/api/auth/recover", async (req, res) => {
     try {
       const { email } = recoverSchema.parse(req.body);
       const normalized = normalizeEmail(email);
       const user = await storage.getUserByEmail(normalized);
       if (user) {
-        const password = generatePassword(12);
-        await storage.updateUserPassword(user.id, hashPassword(password));
         const token = generateMagicToken();
         const expiresAt = Math.floor(Date.now() / 1000) + MAGIC_TTL_SEC;
         await storage.setMagicToken(user.id, token, expiresAt);
@@ -248,7 +358,7 @@ export function registerAuthRoutes(app: Express): void {
         await sendMail({
           to: normalized,
           kind: "recovery",
-          data: { email: normalized, password, magicUrl: `${base}/api/auth/magic/${token}` },
+          data: { email: normalized, magicUrl: `${base}/api/auth/magic/${token}` },
         }).catch((e) => console.error("[auth/recover] mail failed", e));
       }
       res.json({ ok: true });
@@ -288,16 +398,50 @@ export function registerAuthRoutes(app: Express): void {
   // ===== Аккаунт пользователя (кабинет /account): смена email и пароля =====
   app.put("/api/account/email", requireAuth, async (req, res) => {
     try {
-      const { email } = updateEmailSchema.parse(req.body);
+      const { email, secret } = updateEmailSchema.parse(req.body);
+      const me = await storage.getUserById(req.session.userId!);
+      if (!me) return res.status(404).json({ message: "Пользователь не найден" });
       const check = await validateEmailForAuth(email);
       if (!check.ok) {
         return res.status(400).json({ message: check.error, field: "email", suggestion: check.suggestion });
       }
+      if (me.email === check.normalized) return res.json(me);
+      // Почта — способ входа: её меняет только тот, кто знает PIN или пароль
+      // (или только что вошёл по письму, то есть восстанавливает доступ).
+      if (!canResetPinByEmail(req)) {
+        if (!me.pinHash && !me.passwordHash) {
+          return res.status(400).json({ message: "Сначала задайте PIN в «Моём аккаунте», без него почту не сменить", field: "secret" });
+        }
+        if (!secret) return res.status(400).json({ message: "Введите текущий PIN или пароль", field: "secret" });
+        if (me.pinHash && /^\d{4}$/.test(secret)) {
+          const pin = await checkPin(me, secret);
+          if (!pin.ok) {
+            if (pin.body.retryAfterSec) res.setHeader("Retry-After", String(pin.body.retryAfterSec));
+            // Не 401: для кабинета это «сессия истекла».
+            return res.status(pin.status === 401 ? 400 : pin.status).json({ ...pin.body, field: "secret" });
+          }
+        } else if (!verifyPassword(secret, me.passwordHash)) {
+          return res.status(400).json({ message: "Неверный PIN или пароль", field: "secret" });
+        }
+      }
       const existing = await storage.getUserByEmail(check.normalized);
-      if (existing && existing.id !== req.session.userId) {
+      if (existing && existing.id !== me.id) {
         return res.status(400).json({ message: "Этот email уже используется", field: "email" });
       }
-      const updated = await storage.updateUserEmail(req.session.userId!, check.normalized);
+      const updated = await storage.updateUserEmail(me.id, check.normalized);
+      const oldEmail = me.email;
+      if (oldEmail) {
+        void sendNoticeMail(oldEmail, {
+          subject: "TasksFlow: почта аккаунта изменена",
+          heading: "Почта для входа изменена",
+          paragraphs: [
+            `Новая почта аккаунта: ${maskEmail(check.normalized)}.`,
+            "Если это были не вы, напишите на support@tasksflow.ru.",
+          ],
+          footer: "Письмо отправлено на прежнюю почту аккаунта TasksFlow.",
+        }).catch((e) => console.error("[account/email] notice mail failed", e));
+      }
+      void notifyPinEvent(me, "Почта аккаунта TasksFlow изменена. Если это были не вы, напишите на support@tasksflow.ru.");
       res.json(updated);
     } catch (err: any) {
       if (err instanceof z.ZodError) {
@@ -334,13 +478,16 @@ export function registerAuthRoutes(app: Express): void {
       const { currentPassword, newPassword } = updatePasswordSchema.parse(req.body);
       const user = await storage.getUserById(req.session.userId!);
       if (!user) return res.status(404).json({ message: "Пользователь не найден" });
-      // Если пароль уже задан — требуем подтвердить текущий.
-      if (user.passwordHash) {
+      // Если пароль уже задан — требуем подтвердить текущий. Недавний вход по
+      // письму (восстановление доступа) его заменяет, как и для PIN.
+      if (user.passwordHash && !canResetPinByEmail(req)) {
         if (!currentPassword || !verifyPassword(currentPassword, user.passwordHash)) {
           return res.status(400).json({ message: "Текущий пароль неверный", field: "currentPassword" });
         }
       }
       await storage.updateUserPassword(user.id, hashPassword(newPassword));
+      // Остальные входы по старому паролю закрываются, этот остаётся.
+      await signOutUser(user.id, req.sessionID);
       res.json({ ok: true });
     } catch (err: any) {
       if (err instanceof z.ZodError) {

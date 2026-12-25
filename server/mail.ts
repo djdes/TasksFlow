@@ -2,12 +2,8 @@ import nodemailer from "nodemailer";
 import path from "path";
 import { resolveUploadAbs } from "./uploads-paths";
 
-// SMTP креды читаем из env. Раньше были hardcoded'ы прямо в коде:
-//   user: 'admin@yesbeat.ru', pass: 'vsyc csjb evlz tcrk' (Google App Password).
-// Они утекли в git history — необходима ротация App Password в Google
-// Account → Security → App passwords + установка нового SMTP_PASS в
-// prod env. До тех пор email-уведомления о выполненных задачах могут
-// не отправляться — но дыра credentials в открытом коде закрыта.
+// SMTP-доступы читаем только из env: в коде и комментариях их не держим.
+// Без них письма о выполненных задачах не отправляются.
 const SMTP_HOST = process.env.SMTP_HOST?.trim();
 const SMTP_PORT = Number(process.env.SMTP_PORT) || 587;
 const SMTP_USER = process.env.SMTP_USER?.trim();

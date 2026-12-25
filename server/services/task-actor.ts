@@ -49,6 +49,28 @@ export function isTaskServiceError(err: unknown): err is TaskServiceError {
   return err instanceof TaskServiceError;
 }
 
+/**
+ * Может ли человек работать с записью этой компании. Без своей компании —
+ * ни с какой; исключение — root, как и раньше.
+ */
+export function userCanAccessCompany(
+  user: { companyId?: number | null; isRoot?: boolean | null },
+  companyId: number | null | undefined,
+): boolean {
+  if (user.companyId == null) return user.isRoot === true;
+  return companyId === user.companyId;
+}
+
+/** То же для актора сервиса: ключ — только своя компания, человек — по профилю. */
+export async function actorCanAccessCompany(
+  actor: TaskActor,
+  companyId: number | null | undefined,
+): Promise<boolean> {
+  if (actor.kind === "apiKey") return companyId === actor.companyId;
+  const user = await storage.getUserById(actor.userId);
+  return !!user && userCanAccessCompany(user, companyId);
+}
+
 /** companyId актора: у API key — свой, у человека — из его профиля. */
 export async function resolveActorCompanyId(
   actor: TaskActor,

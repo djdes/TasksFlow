@@ -46,7 +46,7 @@ function ipv4MappedToDotted(hostname: string): string | null {
   ].join(".");
 }
 
-function isPrivateHostname(rawHostname: string): boolean {
+export function isPrivateHostname(rawHostname: string): boolean {
   // По WHATWG URL spec, IPv6 hostname возвращается со square brackets:
   //   new URL("http://[::1]/").hostname === "[::1]"
   // Раньше сравнивали `=== "::1"` — не срабатывало, защита loopback IPv6
@@ -91,11 +91,31 @@ function isPrivateHostname(rawHostname: string): boolean {
   return false;
 }
 
+/**
+ * Адрес публичного сайта, сохранённый с http://, там, где нужен https
+ * (production), переводим на https: кабинет присылает сохранённый адрес с
+ * каждым сохранением настроек, и отказ не давал бы сохранить ничего.
+ * Внутренние и непонятные адреса не меняем — их отклонит проверка.
+ */
+export function upgradeToHttps(value: string): string {
+  if (isPublicHttpsUrl(value)) return value;
+  try {
+    const u = new URL(value);
+    if (u.protocol !== "http:" || isPrivateHostname(u.hostname)) return value;
+    u.protocol = "https:";
+    return u.toString().replace(/\/+$/, "");
+  } catch {
+    return value;
+  }
+}
+
 export function isPublicHttpsUrl(value: string): boolean {
   try {
     const u = new URL(value);
     if (u.protocol !== "http:" && u.protocol !== "https:") return false;
     if (process.env.LOCAL_INTEGRATIONS_ALLOWED !== "1") {
+      // Ключ интеграции не должен уходить открытым текстом.
+      if (process.env.NODE_ENV === "production" && u.protocol !== "https:") return false;
       if (isPrivateHostname(u.hostname)) return false;
     }
     return true;

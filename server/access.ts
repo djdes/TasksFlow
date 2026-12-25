@@ -67,3 +67,13 @@ export async function accessMap(
     users.map((u) => [u.id, resolveAccess(u, typeof u.roleId === "number" ? byId.get(u.roleId) ?? null : null, settings)]),
   );
 }
+
+/**
+ * Аккаунт с правами: администратор, root, руководитель или своя роль с
+ * любым правом. Первый PIN такому нельзя задать, зная только номер.
+ */
+export async function isPrivilegedAccount(user: AccessSubject & { isRoot?: boolean | null }): Promise<boolean> {
+  if (user.isAdmin || user.isRoot) return true;
+  const access = await accessOf(user);
+  return access.kind === "manager" || access.manageTasks || access.manageUsers || access.verifyTasks || access.viewReports;
+}

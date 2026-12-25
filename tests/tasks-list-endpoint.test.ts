@@ -150,13 +150,12 @@ describe("GET /api/tasks — auth", () => {
     expect(r.status).toBe(401);
   });
 
-  it("session со стираным юзером → []", async () => {
+  it("session со стираным юзером → 401", async () => {
     const { app } = await buildApp({ sessionUserId: 999 });
     storage.getUserById.mockResolvedValue(undefined);
 
     const r = await request(app).get("/api/tasks");
-    expect(r.status).toBe(200);
-    expect(r.body).toEqual([]);
+    expect(r.status).toBe(401);
   });
 
   it("юзер без companyId → []", async () => {

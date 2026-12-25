@@ -30,6 +30,7 @@
 
 import { storage } from "./storage";
 import { logger } from "./logger";
+import { safeFetch } from "./safe-fetch";
 import {
   RETRY_LADDER_MIN,
   MAX_ATTEMPTS,
@@ -238,7 +239,7 @@ async function fetchWithTimeout(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await safeFetch(url, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }

@@ -2,6 +2,8 @@
 // Часть маршрутов из server/routes.ts: порядок регистрации задаёт registerRoutes.
 import type { Express } from "express";
 import { db } from "../db";
+import { storage } from "../storage";
+import { accessOf } from "../access";
 import {
   requireAuth,
   requireAdmin,
@@ -132,6 +134,15 @@ export function registerAdminToolRoutes(app: Express): void {
       const companyId = await getCompanyIdFromReq(req);
       if (companyId === null) {
         return res.status(403).json({ message: "Multi-tenant scope required" });
+      }
+      // Журнал — по всей компании: интеграция, админ или роль с отчётами
+      // всей компании. Сотруднику чужие действия не показываем.
+      if (!req.apiKey) {
+        const me = await storage.getUserById(req.session.userId!);
+        const access = me ? await accessOf(me) : null;
+        if (!access?.isAdmin && !(access?.viewReports && access.reportScope === null)) {
+          return res.status(403).json({ message: "Журнал действий — только администратору или роли с отчётами" });
+        }
       }
 
       const sinceParam = req.query.since;

@@ -2,7 +2,7 @@ import type { Express, Request, RequestHandler, Response } from "express";
 import { eq, inArray, like, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { newPinSchema } from "@shared/pin";
-import { companies, companyRoles, pushSubscriptions, users, type User } from "@shared/schema";
+import { companies, companyRoles, users, type User } from "@shared/schema";
 import type { RecordAuditArgs } from "./audit-log";
 
 /**
@@ -222,6 +222,7 @@ export function registerRootUserRoutes(app: Express, deps: Deps): void {
       if (!user) return;
       const { pin } = z.object({ pin: newPinSchema }).parse(req.body ?? {});
       await store.setPin(user.id, deps.hashPin(pin));
+      await store.endSessions(user.id);
       void deps.notifyPin(user, "Поддержка TasksFlow задала вам новый PIN для входа. Если вы об этом не просили — напишите на support@tasksflow.ru.");
       await audit(req, user, "root.user_pin_set");
       res.json({ user: await store.row(user.id) });
@@ -237,6 +238,7 @@ export function registerRootUserRoutes(app: Express, deps: Deps): void {
       const user = await target(req, res);
       if (!user) return;
       await store.setPin(user.id, null);
+      await store.endSessions(user.id);
       await audit(req, user, "root.user_pin_cleared");
       res.json({ user: await store.row(user.id) });
     } catch (err) {
@@ -311,15 +313,11 @@ type StorageLike = {
   resetPinFailures(id: number): Promise<void>;
   clearTelegramLink(id: number): Promise<unknown>;
   deleteUser(id: number): Promise<void>;
+  endUserSessions(id: number): Promise<number>;
 };
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
-
-function affected(result: unknown): number {
-  const header = Array.isArray(result) ? result[0] : result;
-  return header && typeof header === "object" && "affectedRows" in header ? Number((header as { affectedRows: number }).affectedRows) : 0;
-}
 
 export function toRootRow(user: User, companyName: string | null, roleName: string | null, now = nowSec()): RootUserRow {
   const locked = user.pinLockedUntil != null && user.pinLockedUntil > now ? user.pinLockedUntil : null;
@@ -439,14 +437,7 @@ export function dbRootUsersStore(db: DbLike, storage: StorageLike): RootUsersSto
     async unlinkTelegram(id) {
       await storage.clearTelegramLink(id);
     },
-    async endSessions(id) {
-      // express-session хранит JSON.stringify(session) без пробелов: "userId":213 , или }.
-      const result = await db.execute(
-        sql`DELETE FROM sessions WHERE data LIKE ${`%"userId":${id},%`} OR data LIKE ${`%"userId":${id}}%`} OR data LIKE ${`%"impersonatorId":${id},%`} OR data LIKE ${`%"impersonatorId":${id}}%`}`,
-      );
-      await db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, id));
-      return affected(result);
-    },
+    endSessions: (id) => storage.endUserSessions(id),
     deleteUser: (id) => storage.deleteUser(id),
   };
 }

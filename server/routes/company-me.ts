@@ -4,7 +4,7 @@ import type { Express } from "express";
 import { storage } from "../storage";
 import { normalizePhone } from "../phone-normalize";
 import { z } from "zod";
-import { isPublicHttpsUrl } from "../url-allowlist";
+import { isPublicHttpsUrl, upgradeToHttps } from "../url-allowlist";
 import { registerCompanySchema, loginSchema } from "@shared/schema";
 import { hashPin, nowSec } from "../pin-auth";
 import { consentSchema, newPinSchema } from "@shared/pin";
@@ -21,6 +21,7 @@ import { forgetCompanyClock } from "../push/quiet";
 import { photoSettingsSchema } from "@shared/photo-settings";
 import { mergeAccessJson, taskBonusInputSchema } from "@shared/task-bonus";
 import { seatProblem } from "../plan-limits";
+import { notifyCompanyAdmins } from "../security/notify-admins";
 import {
   requireAuth,
   requireAdmin,
@@ -133,6 +134,13 @@ export function registerCompanyMeRoutes(app: Express): void {
         pdConsentAt: nowSec(),
       });
 
+      // Вступить можно, зная только номер администратора, — поэтому
+      // администраторы узнают о каждом таком вступлении.
+      void notifyCompanyAdmins(admin.companyId, {
+        title: "Новый сотрудник по номеру администратора",
+        text: `«${user.name ?? input.name}» (${normalizedPhone}) зарегистрировался в вашей компании по номеру телефона администратора. Если это не ваш человек, удалите его в разделе «Сотрудники».`,
+      });
+
       // Автоматически авторизуем пользователя
       req.session.userId = user.id;
 
@@ -221,15 +229,15 @@ export function registerCompanyMeRoutes(app: Express): void {
           .optional()
           .nullable()
           .transform((value) =>
-            value === undefined ? undefined : value ? value.replace(/\/+$/, "") : null
+            value === undefined ? undefined : value ? upgradeToHttps(value.replace(/\/+$/, "")) : null
           )
           .refine(
-            // Защита от SSRF: только публичные http(s) URL'ы. Раньше
+            // Защита от SSRF: только публичные URL'ы (в production — https). Раньше
             // /^https?:\/\// разрешал http://localhost:6379 и
             // http://169.254.169.254 → SSRF-канал из админки.
             (value) =>
               value === null || value === undefined || isPublicHttpsUrl(value),
-            "URL WeSetup должен быть публичным http(s) — internal/localhost адреса запрещены"
+            "URL WeSetup должен быть публичным https — internal/localhost адреса запрещены"
           ),
         wesetupApiKey: z
           .string()

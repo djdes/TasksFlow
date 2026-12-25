@@ -20,6 +20,7 @@ import { ApiError } from "@/lib/queryClient";
 import { PhoneInput } from "@/components/PhoneInput";
 import { AuthShell } from "@/components/AuthShell";
 import { PinFlow, type PinSubmitError } from "@/components/PinFlow";
+import { TermsNote } from "@/components/LegalConsent";
 
 const formSchema = loginSchema.pick({ phone: true });
 
@@ -113,10 +114,13 @@ export default function Login() {
         setStepError(toPinError(error));
         setStep("pin");
       } else {
+        // Отказ «войдите по ссылке из письма» длинный и с адресом поддержки — даём дочитать.
+        const code = error instanceof ApiError ? error.body?.code : undefined;
         toast({
           title: "Ошибка",
           description: error instanceof Error ? error.message : "Ошибка входа",
           variant: "destructive",
+          duration: code === "pin_claim_forbidden" || code === "login_link_failed" ? 30_000 : undefined,
         });
       }
       setIsLoading(false);
@@ -151,6 +155,7 @@ export default function Login() {
               setStepError(null);
             }}
           />
+          {step === "setup" && <TermsNote action="Задавая PIN" />}
         </div>
       </AuthShell>
     );

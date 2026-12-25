@@ -115,6 +115,9 @@ jobs:
           LEGAL_SIGNER_NAME: ${{ secrets.LEGAL_SIGNER_NAME }}
           # «Заполнить по ИНН» в реквизитах (подсказки DaData).
           DADATA_API_KEY: ${{ secrets.DADATA_API_KEY }}
+          # Защита от копирования: режим и аккаунты-исключения.
+          ANTI_CLONE_MODE: ${{ secrets.ANTI_CLONE_MODE }}
+          ANTI_CLONE_ALLOW_USER_IDS: ${{ secrets.ANTI_CLONE_ALLOW_USER_IDS }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
@@ -123,7 +126,7 @@ jobs:
           # Секреты бота — чтобы не ходить на сервер руками ради двух строк
           # в .env. Пустые значения ничего не меняют: .env на сервере
           # остаётся источником правды, как в ProjectsFlow.
-          envs: TASKSFLOW_BOT_TOKEN,TELEGRAM_BOT_TOKEN,TELEGRAM_BOT_USERNAME,TELEGRAM_MODE,TELEGRAM_HTTP_PROXY,TELEGRAM_API_BASE_URL,TELEGRAM_API_IP,PF_API_URL,PF_AGENT_TOKEN,PF_TASKSFLOW_PROJECT_ID,SMTP_HOST,SMTP_PORT,SMTP_FROM,MAIL_FROM,ROBOKASSA_MERCHANT_LOGIN,ROBOKASSA_PASSWORD1,ROBOKASSA_PASSWORD2,ROBOKASSA_PASSWORD3,ROBOKASSA_TEST_PASSWORD1,ROBOKASSA_TEST_PASSWORD2,ROBOKASSA_IS_TEST,ROBOKASSA_RECURRING,ROBOKASSA_HASH,ROBOKASSA_SEND_RECEIPT,ROBOKASSA_RECEIPT_SNO,ROBOKASSA_RECEIPT_TAX,LEGAL_OPERATOR_NAME,LEGAL_OPERATOR_INN,LEGAL_OPERATOR_OGRN,LEGAL_OPERATOR_ADDRESS,LEGAL_CONTACT_EMAIL,LEGAL_OPERATOR_KPP,LEGAL_BANK_NAME,LEGAL_BANK_BIK,LEGAL_BANK_ACCOUNT,LEGAL_BANK_CORR_ACCOUNT,LEGAL_SIGNER_POST,LEGAL_SIGNER_NAME,DADATA_API_KEY
+          envs: TASKSFLOW_BOT_TOKEN,TELEGRAM_BOT_TOKEN,TELEGRAM_BOT_USERNAME,TELEGRAM_MODE,TELEGRAM_HTTP_PROXY,TELEGRAM_API_BASE_URL,TELEGRAM_API_IP,PF_API_URL,PF_AGENT_TOKEN,PF_TASKSFLOW_PROJECT_ID,SMTP_HOST,SMTP_PORT,SMTP_FROM,MAIL_FROM,ROBOKASSA_MERCHANT_LOGIN,ROBOKASSA_PASSWORD1,ROBOKASSA_PASSWORD2,ROBOKASSA_PASSWORD3,ROBOKASSA_TEST_PASSWORD1,ROBOKASSA_TEST_PASSWORD2,ROBOKASSA_IS_TEST,ROBOKASSA_RECURRING,ROBOKASSA_HASH,ROBOKASSA_SEND_RECEIPT,ROBOKASSA_RECEIPT_SNO,ROBOKASSA_RECEIPT_TAX,LEGAL_OPERATOR_NAME,LEGAL_OPERATOR_INN,LEGAL_OPERATOR_OGRN,LEGAL_OPERATOR_ADDRESS,LEGAL_CONTACT_EMAIL,LEGAL_OPERATOR_KPP,LEGAL_BANK_NAME,LEGAL_BANK_BIK,LEGAL_BANK_ACCOUNT,LEGAL_BANK_CORR_ACCOUNT,LEGAL_SIGNER_POST,LEGAL_SIGNER_NAME,DADATA_API_KEY,ANTI_CLONE_MODE,ANTI_CLONE_ALLOW_USER_IDS
           script: |
             set -Eeuo pipefail
 
@@ -145,13 +148,38 @@ jobs:
             # fetch + reset --hard origin/main: гарантированно ровно
             # то, что в репо. Если что-то отброшено — видно в логе.
             git fetch origin main
-            # .build-sha пишет сам деплой (см. ниже) — это не ручная правка.
-            DIRTY="$(git status --short -- . ':(exclude).build-sha')"
+            # Фото из uploads/ живут только на сервере. Часть раньше лежала в
+            # git, и reset --hard удалил бы их вместе с выходом из репозитория:
+            # копируем такие файлы в сторону и возвращаем после reset.
+            # uploads-keep удаляется только после возврата: если деплой упадёт
+            # посередине, следующий вернёт их сам.
+            KEEP_UPLOADS="$HOME/.tasksflow-deploy/uploads-keep"
+            git diff -z --no-renames --name-only --diff-filter=D HEAD origin/main -- uploads |
+              while IFS= read -r -d '' f; do
+                if [ -f "$f" ]; then
+                  mkdir -p "$KEEP_UPLOADS/$(dirname "$f")"
+                  cp -p "$f" "$KEEP_UPLOADS/$f"
+                fi
+              done
+            # .build-sha пишет сам деплой, uploads/ — приложение: это не ручные
+            # правки, а имена фото не должны попадать в лог.
+            DIRTY="$(git status --short -- . ':(exclude).build-sha' ':(exclude)uploads')"
             if [ -n "$DIRTY" ]; then
               echo "WARNING: discarding local changes before reset:"
               echo "$DIRTY"
             fi
             git reset --hard origin/main
+            if [ -d "$KEEP_UPLOADS" ]; then
+              (cd "$KEEP_UPLOADS" && find . -type f -print0) |
+                while IFS= read -r -d '' f; do
+                  if [ ! -e "$f" ]; then
+                    mkdir -p "$(dirname "$f")"
+                    cp -p "$KEEP_UPLOADS/$f" "$f"
+                  fi
+                done
+              rm -rf "$KEEP_UPLOADS"
+              echo ">>> uploads: фото, убранные из репозитория, остались на сервере"
+            fi
             git log --oneline -1
 
             # Переменные Telegram-бота из GitHub Secrets → .env сервера.
@@ -211,6 +239,8 @@ jobs:
             upsert_env LEGAL_SIGNER_POST "${LEGAL_SIGNER_POST:-}"
             upsert_env LEGAL_SIGNER_NAME "${LEGAL_SIGNER_NAME:-}"
             upsert_env DADATA_API_KEY "${DADATA_API_KEY:-}"
+            upsert_env ANTI_CLONE_MODE "${ANTI_CLONE_MODE:-}"
+            upsert_env ANTI_CLONE_ALLOW_USER_IDS "${ANTI_CLONE_ALLOW_USER_IDS:-}"
 
             # Явно сообщаем результат: в логе деплоя сразу видно, дошёл
             # токен или секрет так и не создали.

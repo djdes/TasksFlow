@@ -20,8 +20,8 @@ import { onTaskSubmitted, safely } from "../push/events";
 import { sendTaskCompletedEmail } from "../mail";
 import { parseJournalLink } from "@shared/journal-link";
 import {
+  actorCanAccessCompany,
   actorUserId,
-  resolveActorCompanyId,
   TaskServiceError,
   type TaskActor,
 } from "./task-actor";
@@ -61,8 +61,7 @@ export async function completeTaskForActor({
   // Multi-tenant scope-check: задача должна принадлежать компании
   // вызывающей стороны (API key чужой компании или session-юзер
   // другой компании не должны завершать задачу).
-  const callerCompanyId = await resolveActorCompanyId(actor);
-  if (callerCompanyId !== null && task.companyId !== callerCompanyId) {
+  if (!(await actorCanAccessCompany(actor, task.companyId))) {
     throw new TaskServiceError(404, "Задача не найдена");
   }
 
@@ -235,9 +234,9 @@ export async function completeTaskForActor({
   // Отправляем email на email компании с прикрепленными фото (если есть)
   const worker = task.workerId ? await storage.getUserById(task.workerId) : null;
   const workerName = worker?.name || worker?.phone || "Неизвестный";
-  // Получаем email компании для уведомления (из api-key или session-юзера).
-  const company = callerCompanyId
-    ? await storage.getCompanyById(callerCompanyId)
+  // Email компании задачи (она же — компания завершающего).
+  const company = task.companyId
+    ? await storage.getCompanyById(task.companyId)
     : null;
   sendTaskCompletedEmail(
     task.title,

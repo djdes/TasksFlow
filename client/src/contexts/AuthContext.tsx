@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/routes";
 import { ApiError, apiRequest, fetchOrFriendlyError, isTransientApiError, withTimeout } from "@/lib/queryClient";
-import { forgetThisDevice, syncPushSubscription } from "@/lib/push";
+import { forgetPushSync, forgetThisDevice, syncPushSubscription } from "@/lib/push";
 import { setAppBadge } from "@/lib/pwa";
 import type { UserAccess } from "@shared/roles";
 import type { NotifyPrefs } from "@shared/notify";
@@ -47,6 +47,23 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+/** Текущий вход; null — сессии нет (выход, смена PIN, удаление). */
+export async function fetchSession(signal: AbortSignal): Promise<User> {
+  const response = await fetchOrFriendlyError(api.auth.me.path, {
+    credentials: "include",
+    signal: withTimeout(signal, 30_000),
+  });
+  let user: User = null;
+  if (response.status !== 401) {
+    if (!response.ok) throw new ApiError("Не удалось проверить сессию", response.status);
+    // Вместо JSON может прийти страница-заглушка прокси во время перезапуска.
+    user = await response.json().catch(() => { throw new ApiError("Не удалось проверить сессию", 502); });
+  }
+  // Подписку push этого устройства при следующем входе отправим заново.
+  if (!user) forgetPushSync();
+  return user;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -60,16 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Получаем текущего пользователя
   const { data: user = null, isLoading, isError, error, refetch } = useQuery<User>({
     queryKey: ["auth", "me"],
-    queryFn: async ({ signal }) => {
-      const response = await fetchOrFriendlyError(api.auth.me.path, {
-        credentials: "include",
-        signal: withTimeout(signal, 30_000),
-      });
-      if (response.status === 401) return null;
-      if (!response.ok) throw new ApiError("Не удалось проверить сессию", response.status);
-      // Вместо JSON может прийти страница-заглушка прокси во время перезапуска.
-      return response.json().catch(() => { throw new ApiError("Не удалось проверить сессию", 502); });
-    },
+    queryFn: ({ signal }) => fetchSession(signal),
     // Сразу после входа страница перезагружается и спрашивает сессию. Если в
     // этот момент сервер перезапускается (деплой, pm2 reload — несколько
     // секунд 502) или сеть моргнула, раньше человек упирался в экран «Не

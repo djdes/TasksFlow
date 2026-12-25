@@ -396,6 +396,8 @@ export const recoverSchema = z.object({
 
 export const updateEmailSchema = z.object({
   email: z.string().min(1, "Введите email"),
+  /** Текущий PIN или пароль: подтверждение смены почты. */
+  secret: z.string().max(128).optional(),
 });
 
 export const updatePasswordSchema = z.object({

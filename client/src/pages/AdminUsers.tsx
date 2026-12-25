@@ -768,7 +768,7 @@ export default function AdminUsers() {
                           ) : u.locationId ? (
                             <p className="mt-1 text-xs text-muted-foreground">{locations.find((l) => l.id === u.locationId)?.name}</p>
                           ) : null)}
-                          {!u.isAdmin && (u.pinLocked || u.hasPin === false) && (
+                          {(!u.isAdmin || u.hasPin === false) && (u.pinLocked || u.hasPin === false) && (
                             <div className="mt-1.5 flex flex-wrap gap-1.5">
                               {u.pinLocked ? (
                                 <span className="rounded-md bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive">
@@ -777,7 +777,7 @@ export default function AdminUsers() {
                               ) : (
                                 <span
                                   className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300"
-                                  title="Сотрудник придумает PIN при первом входе. Надёжнее задать его самому."
+                                  title={u.isAdmin ? "По одному номеру телефона администратор не войдёт — задайте ему PIN." : "Сотрудник придумает PIN при первом входе. Надёжнее задать его самому."}
                                 >
                                   Без PIN
                                 </span>
@@ -820,7 +820,8 @@ export default function AdminUsers() {
                               {impersonateMutation.isPending && impersonateMutation.variables === u.id ? "Открываем…" : "Войти"}
                             </Button>
                           )}
-                          {!u.isAdmin && canEditUser(u) && (
+                          {/* Админу PIN задают, только пока его нет: по номеру он не войдёт. */}
+                          {(!u.isAdmin || (permissions.isAdmin && u.hasPin === false && u.id !== user.id)) && canEditUser(u) && (
                             <Button
                               variant="ghost"
                               size="sm"

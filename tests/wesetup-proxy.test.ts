@@ -178,6 +178,25 @@ describe("POST /api/wesetup/sync-users — resolveWesetupTarget", () => {
     const callUrl = (globalThis.fetch as any).mock.calls[0][0];
     expect(callUrl).toContain("env-wesetup.example.com");
   });
+
+  it.each([
+    ["новая компания — общий ключ не даётся", undefined, 503],
+    ["новая компания из WESETUP_FALLBACK_COMPANY_IDS — даётся", "5, 42", 200],
+    ["старая компания не из списка — не даётся", "5", 503],
+  ])("env-fallback: %s", async (_label, listed, status) => {
+    process.env.WESETUP_BASE_URL = "https://env-wesetup.example.com";
+    process.env.WESETUP_API_KEY = "env-key";
+    if (listed) process.env.WESETUP_FALLBACK_COMPANY_IDS = listed;
+    const createdAt = listed === "5" ? 1 : Date.UTC(2027, 0, 1) / 1000;
+    const { app } = await buildApp({ sessionUserId: ADMIN.id });
+    storage.getUserById.mockResolvedValue(ADMIN);
+    storage.getCompanyById.mockResolvedValue({ ...COMPANY_NO_INTEGRATION, createdAt });
+    mockUpstream({ status: 200, body: "{}" });
+
+    const r = await request(app).post(`/api/wesetup/sync-users`).send({});
+    delete process.env.WESETUP_FALLBACK_COMPANY_IDS;
+    expect(r.status).toBe(status);
+  });
 });
 
 describe("POST /api/wesetup/sync-users — forward", () => {
