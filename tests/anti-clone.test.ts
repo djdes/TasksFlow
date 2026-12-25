@@ -54,6 +54,25 @@ async function buildApp(userId: number | null) {
 const get = (app: express.Express, path: string, ua = CHROME, signals = "w=0;h=5") =>
   request(app).get(path).set("User-Agent", ua).set("X-UI-Signals", signals);
 
+/** Заголовки, которые браузер сам добавляет к запросам кабинета. */
+const FROM_BROWSER = { "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty" };
+
+/** Разделы администратора: 18, больше порога широкого обхода. */
+const SECTIONS = ["tasks", "users", "companies", "roles", "locations", "invitations", "billing", "api-keys", "wesetup", "history", "reports", "me", "job-descriptions", "photo-matches", "quick-login", "workers", "notifications", "admin/banners"];
+
+/** Обход разделов; адреса несуществующие — защите нужен только раздел. */
+async function sweep(app: express.Express, headers: Record<string, string> | ((index: number) => Record<string, string>), { rounds = 1, pauseMs = 0, sections = SECTIONS } = {}) {
+  let challenged = 0;
+  for (let round = 0; round < rounds; round++) {
+    for (const [index, section] of sections.entries()) {
+      if (pauseMs) vi.setSystemTime(Date.now() + pauseMs);
+      const r = await request(app).get(`/api/${section}/probe/probe`).set(typeof headers === "function" ? headers(index) : headers);
+      if (r.body?.code === "human_check_required") challenged++;
+    }
+  }
+  return challenged;
+}
+
 beforeEach(async () => {
   const { resetCloneGuard } = await import("../server/security/clone-guard");
   resetCloneGuard();
@@ -74,7 +93,7 @@ afterEach(() => {
 
 describe("подсчёт баллов", () => {
   const now = 1_000_000_000;
-  const hit = (section: string | null, extra: Partial<Hit> = {}): Hit => ({ at: now - 1000, section, bot: false, webdriver: false, human: 10, trap: false, ...extra });
+  const hit = (section: string | null, extra: Partial<Hit> = {}): Hit => ({ at: now - 1000, section, bot: false, webdriver: false, human: 10, trap: false, browser: true, ...extra });
   const onboarding = ["tasks", "users", "companies", "roles", "locations", "invitations", "billing", "api-keys", "wesetup", "history", "reports", "me", "job-descriptions", "photo-matches", "quick-login"];
 
   it("новый администратор обходит настройки — ниже порога", () => {
@@ -97,6 +116,34 @@ describe("подсчёт баллов", () => {
     const crawl = [...onboarding, "notifications"].map((s) => hit(s));
     expect(scoreHits(crawl, now, true).total).toBe(0);
     expect(scoreHits([hit("tasks", { webdriver: true })], now, true).total).toBeGreaterThanOrEqual(70);
+  });
+
+  it("широкий обход без кабинета и без браузера — программа, даже неспешный", () => {
+    // Растянуто на всё окно: ни всплеска, ни сотни запросов.
+    const slow = SECTIONS.map((s, i) => hit(s, { human: null, browser: false, at: now - i * 30_000 - 1000 }));
+    const { total, reasons } = scoreHits(slow, now, false);
+    expect(reasons).toContain("script_crawl");
+    expect(total).toBeGreaterThanOrEqual(70);
+    expect(scoreHits(slow, now, true).total).toBe(0);
+  });
+
+  it("старая вкладка кабинета и обычный кабинет — не программа", () => {
+    const oldTab = SECTIONS.map((s) => hit(s, { human: null }));
+    expect(scoreHits(oldTab, now, false).reasons).not.toContain("script_crawl");
+    const cabinet = SECTIONS.map((s) => hit(s, { human: 0, browser: false }));
+    expect(scoreHits(cabinet, now, false).reasons).not.toContain("script_crawl");
+    const narrow = SECTIONS.slice(0, 15).map((s) => hit(s, { human: null, browser: false }));
+    expect(scoreHits(narrow, now, false).reasons).not.toContain("script_crawl");
+  });
+
+  it("запросы кабинета в том же окне не отменяют обход без кабинета и браузера", () => {
+    const tab = [hit("tasks"), hit("users", { human: null }), hit("me", { browser: false })];
+    const bare = (count: number) => SECTIONS.slice(0, count).map((s) => hit(s, { human: null, browser: false }));
+    expect(scoreHits([...tab, ...bare(16)], now, false).reasons).toContain("script_crawl");
+    // 15 разделов без признаков и остальные из вкладок — не тот случай.
+    const rest = SECTIONS.slice(15).map((s) => hit(s));
+    expect(scoreHits([...tab, ...rest, ...bare(15)], now, false).reasons).not.toContain("script_crawl");
+    expect(scoreHits([...tab, ...bare(16)], now, true).reasons).not.toContain("script_crawl");
   });
 
   it("разделы: без номеров, фоновые запросы не в счёт", () => {
@@ -145,6 +192,94 @@ describe("проверка «это вы»", () => {
     const app = await buildApp(ADMIN.id);
     expect((await get(app, "/api/security/full-export")).status).toBe(404);
     expect((await get(app, "/api/workers")).status).toBe(403);
+  });
+
+  it("приманка по ссылке внутри кабинета — проверка", async () => {
+    const app = await buildApp(ADMIN.id);
+    expect((await get(app, "/api/security/full-export").set("Sec-Fetch-Site", "same-origin")).status).toBe(404);
+    expect((await get(app, "/api/workers")).status).toBe(403);
+  });
+
+  it.each(["cross-site", "same-site", "none"])("ссылка на приманку снаружи кабинета (%s) не в счёт", async (site) => {
+    const app = await buildApp(ADMIN.id);
+    expect((await get(app, "/api/security/full-export").set("Sec-Fetch-Site", site)).status).toBe(404);
+    expect((await get(app, "/api/workers")).status).toBe(200);
+    expect(sendOwnerAlert).not.toHaveBeenCalled();
+  });
+
+  it("человек быстро и без нажатий обходит кабинет — не блокируем, сообщаем владельцу", async () => {
+    const app = await buildApp(ADMIN.id);
+    expect(await sweep(app, { "User-Agent": CHROME, "X-UI-Signals": "w=0;h=0", ...FROM_BROWSER })).toBe(0);
+    expect(sendOwnerAlert).toHaveBeenCalledTimes(1);
+    expect(sendOwnerAlert).toHaveBeenCalledWith(expect.stringContaining("не заблокирован"));
+    expect(sendNoticeMail).not.toHaveBeenCalled();
+  });
+
+  const QUIET = { "User-Agent": CHROME, "X-UI-Signals": "w=0;h=0", ...FROM_BROWSER };
+
+  it("о собственном обходе владельцу сервиса не пишем", async () => {
+    expect(await sweep(await buildApp(ROOT.id), QUIET)).toBe(0);
+    expect(sendOwnerAlert).not.toHaveBeenCalled();
+    // Тот же обход под другим аккаунтом — сообщение есть.
+    expect(await sweep(await buildApp(ADMIN.id), QUIET)).toBe(0);
+    expect(sendOwnerAlert).toHaveBeenCalledTimes(1);
+    expect(sendOwnerAlert).toHaveBeenCalledWith(expect.stringContaining(`#${ADMIN.id}`));
+  });
+
+  it("проверка, чей это обход, не задерживает запросы", async () => {
+    storage.getUserById.mockReturnValue(new Promise(() => {}));
+    expect(await sweep(await buildApp(ADMIN.id), QUIET)).toBe(0);
+    expect(storage.getUserById).toHaveBeenCalledWith(ADMIN.id);
+  });
+
+  it("не удалось узнать, чей это обход, — запрос проходит, сообщение уходит", async () => {
+    storage.getUserById.mockRejectedValue(new Error("db down"));
+    expect(await sweep(await buildApp(ADMIN.id), QUIET)).toBe(0);
+    expect(sendOwnerAlert).toHaveBeenCalledTimes(1);
+    expect(sendOwnerAlert).toHaveBeenCalledWith(expect.stringContaining("не заблокирован"));
+  });
+
+  it("старая вкладка кабинета (без счётчика нажатий) обходит разделы — не проверяется", async () => {
+    const app = await buildApp(ADMIN.id);
+    expect(await sweep(app, { "User-Agent": CHROME, ...FROM_BROWSER }, { rounds: 4 })).toBe(0);
+    expect(sendOwnerAlert).toHaveBeenCalledTimes(1);
+    expect(sendOwnerAlert).toHaveBeenCalledWith(expect.stringContaining("не заблокирован"));
+  });
+
+  it("программа с обычным User-Agent обходит 16+ разделов — проверка", async () => {
+    const app = await buildApp(ADMIN.id);
+    expect(await sweep(app, { "User-Agent": CHROME })).toBeGreaterThan(0);
+    expect(sendOwnerAlert).toHaveBeenCalledWith(expect.stringContaining("script_crawl"));
+    expect((await get(app, "/api/workers")).status).toBe(403);
+  });
+
+  it("старая и новая вкладки кабинета вперемешку — не проверяются", async () => {
+    const app = await buildApp(ADMIN.id);
+    const oldTab = { "User-Agent": CHROME, ...FROM_BROWSER };
+    // Новая вкладка в старом браузере: счётчик кабинета есть, Sec-Fetch-* нет.
+    const oldBrowser = { "User-Agent": CHROME, "X-UI-Signals": "w=0;h=0" };
+    expect(await sweep(app, (i) => [oldTab, QUIET, oldBrowser][i % 3], { rounds: 3 })).toBe(0);
+    expect(sendNoticeMail).not.toHaveBeenCalled();
+  });
+
+  it("открытая вкладка кабинета не отменяет проверку программы", async () => {
+    const app = await buildApp(ADMIN.id);
+    expect((await request(app).get("/api/workers").set(QUIET)).status).toBe(200);
+    expect(await sweep(app, { "User-Agent": CHROME })).toBeGreaterThan(0);
+    expect(sendOwnerAlert).toHaveBeenCalledWith(expect.stringContaining("script_crawl"));
+  });
+
+  it("fetch из Node (только Sec-Fetch-Mode) — не браузер, обход проверяется", async () => {
+    const app = await buildApp(ADMIN.id);
+    expect(await sweep(app, { "User-Agent": CHROME, "Sec-Fetch-Mode": "cors" })).toBeGreaterThan(0);
+    expect(sendOwnerAlert).toHaveBeenCalledWith(expect.stringContaining("script_crawl"));
+  });
+
+  it("неспешный обход программой — тоже проверка", async () => {
+    const app = await buildApp(ADMIN.id);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    expect(await sweep(app, { "User-Agent": CHROME }, { pauseMs: 30_000 })).toBeGreaterThan(0);
+    expect(sendOwnerAlert).toHaveBeenCalledWith(expect.stringContaining("script_crawl"));
   });
 
   it("обычный браузер проходит", async () => {

@@ -4,7 +4,7 @@ import type { Express } from "express";
 import { storage } from "../storage";
 import { normalizePhone } from "../phone-normalize";
 import { z } from "zod";
-import { isPublicHttpsUrl } from "../url-allowlist";
+import { isPublicHttpsUrl, upgradeToHttps } from "../url-allowlist";
 import { registerCompanySchema, loginSchema } from "@shared/schema";
 import { hashPin, nowSec } from "../pin-auth";
 import { consentSchema, newPinSchema } from "@shared/pin";
@@ -229,7 +229,7 @@ export function registerCompanyMeRoutes(app: Express): void {
           .optional()
           .nullable()
           .transform((value) =>
-            value === undefined ? undefined : value ? value.replace(/\/+$/, "") : null
+            value === undefined ? undefined : value ? upgradeToHttps(value.replace(/\/+$/, "")) : null
           )
           .refine(
             // Защита от SSRF: только публичные URL'ы (в production — https). Раньше

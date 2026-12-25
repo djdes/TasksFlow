@@ -91,6 +91,24 @@ export function isPrivateHostname(rawHostname: string): boolean {
   return false;
 }
 
+/**
+ * Адрес публичного сайта, сохранённый с http://, там, где нужен https
+ * (production), переводим на https: кабинет присылает сохранённый адрес с
+ * каждым сохранением настроек, и отказ не давал бы сохранить ничего.
+ * Внутренние и непонятные адреса не меняем — их отклонит проверка.
+ */
+export function upgradeToHttps(value: string): string {
+  if (isPublicHttpsUrl(value)) return value;
+  try {
+    const u = new URL(value);
+    if (u.protocol !== "http:" || isPrivateHostname(u.hostname)) return value;
+    u.protocol = "https:";
+    return u.toString().replace(/\/+$/, "");
+  } catch {
+    return value;
+  }
+}
+
 export function isPublicHttpsUrl(value: string): boolean {
   try {
     const u = new URL(value);

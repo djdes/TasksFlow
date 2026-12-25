@@ -109,14 +109,18 @@ async function readStatus(config: PushConfig): Promise<PushStatus> {
 // Токен iOS, который этот вход уже отдал серверу.
 const NATIVE_FLAG = "tf_push_native_token";
 
+async function registerNativeToken(): Promise<void> {
+  const result = (await nativeBridge()!.call("push.register")) as { token: string; environment: string };
+  await json("/api/push/subscriptions", { method: "POST", body: { kind: "apns", token: result.token, environment: result.environment } });
+  localStorage.setItem(NATIVE_FLAG, result.token);
+}
+
 export async function enablePush(): Promise<void> {
   const config = await json<PushConfig>("/api/push/config");
   const support = pushSupport();
   if (support === "native-ios") {
     if (!config.apns.enabled) throw new Error("Уведомления для iPhone на сервере пока не включены");
-    const result = (await nativeBridge()!.call("push.register")) as { token: string; environment: string };
-    await json("/api/push/subscriptions", { method: "POST", body: { kind: "apns", token: result.token, environment: result.environment } });
-    localStorage.setItem(NATIVE_FLAG, result.token);
+    await registerNativeToken();
     return;
   }
   if (support !== "web") throw new Error("Этот браузер не умеет получать уведомления");
@@ -143,22 +147,56 @@ export async function enablePush(): Promise<void> {
 const SYNC_KEY = "tf_push_synced";
 const SYNC_EVERY_MS = 6 * 3600 * 1000;
 
+function syncedRecently(userId: number): boolean {
+  try {
+    const last = JSON.parse(localStorage.getItem(SYNC_KEY) || "null") as { userId: number; at: number } | null;
+    return !!last && last.userId === userId && Date.now() - last.at < SYNC_EVERY_MS;
+  } catch {
+    return false; // битое значение — синхронизируем
+  }
+}
+
+function markSynced(userId: number): void {
+  try {
+    localStorage.setItem(SYNC_KEY, JSON.stringify({ userId, at: Date.now() }));
+  } catch {
+    /* приватный режим — синхронизируем при следующем входе */
+  }
+}
+
+/** Сессии не стало (или устройство отключают): в следующий раз отправим подписку заново, не дожидаясь срока. */
+export function forgetPushSync(): void {
+  try {
+    localStorage.removeItem(SYNC_KEY);
+  } catch {
+    /* нет хранилища — не страшно */
+  }
+}
+
 /**
  * Тихо напомнить серверу подписку этого устройства — при каждом входе в
  * кабинет, не чаще раза в 6 часов. Уведомления в телефоне разрешены, а
  * сервер подписку потерял (устройство на время отписалось, общий планшет
  * перешёл к другому, ошибки доставки) — человек считает, что «всё
  * включено», а ничего не приходит. Разрешение уже дано — нового вопроса
- * браузер не задаёт; не дано — ничего не делаем.
+ * браузер не задаёт; не дано — ничего не делаем. В iOS-приложении — так же
+ * с токеном APNs, если уведомления на этом iPhone включали.
  */
 export async function syncPushSubscription(userId: number): Promise<void> {
-  if (pushSupport() !== "web" || typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  try {
-    const last = JSON.parse(localStorage.getItem(SYNC_KEY) || "null") as { userId: number; at: number } | null;
-    if (last && last.userId === userId && Date.now() - last.at < SYNC_EVERY_MS) return;
-  } catch {
-    /* битое значение — синхронизируем */
+  const support = pushSupport();
+  if (support === "native-ios") {
+    if (!localStorage.getItem(NATIVE_FLAG) || syncedRecently(userId)) return;
+    const config = await json<PushConfig>("/api/push/config");
+    if (!config.apns.enabled) return;
+    // Без выданного разрешения push.register показал бы системный вопрос.
+    const status = (await nativeBridge()!.call("push.status")) as NativePushStatus;
+    if (status.permission !== "granted") return;
+    await registerNativeToken();
+    markSynced(userId);
+    return;
   }
+  if (support !== "web" || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  if (syncedRecently(userId)) return;
   const config = await json<PushConfig>("/api/push/config");
   if (!config.web.enabled || !config.web.publicKey) return;
   const reg = await swRegistration();
@@ -173,11 +211,7 @@ export async function syncPushSubscription(userId: number): Promise<void> {
   }
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource });
   await json("/api/push/subscriptions", { method: "POST", body: { kind: "web", subscription: sub.toJSON() } });
-  try {
-    localStorage.setItem(SYNC_KEY, JSON.stringify({ userId, at: Date.now() }));
-  } catch {
-    /* приватный режим — синхронизируем при следующем входе */
-  }
+  markSynced(userId);
 }
 
 /** Выключить на этом устройстве. Сервер забывает подписку, браузер — тоже. */
@@ -189,11 +223,7 @@ export async function disablePush(): Promise<void> {
     if (token) await json("/api/push/subscriptions", { method: "DELETE", body: { token } });
     return;
   }
-  try {
-    localStorage.removeItem(SYNC_KEY);
-  } catch {
-    /* нет хранилища — не страшно */
-  }
+  forgetPushSync();
   const reg = await swRegistration();
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;

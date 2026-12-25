@@ -17,8 +17,8 @@
  * защиту, и admin может SSRF-нуть internal сервис через WeSetup form.
  */
 
-import { describe, it, expect, beforeEach } from "vitest";
-import { isPublicHttpsUrl } from "../server/url-allowlist";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { isPublicHttpsUrl, upgradeToHttps } from "../server/url-allowlist";
 
 beforeEach(() => {
   // Явно отключаем dev-режим, иначе все «private» хосты будут пропускаться.
@@ -160,5 +160,34 @@ describe("isPublicHttpsUrl — anti-bypass через URL-метаданные",
     expect(isPublicHttpsUrl("http://")).toBe(false);
     expect(isPublicHttpsUrl("not a url")).toBe(false);
     expect(isPublicHttpsUrl("javascript:alert(1)")).toBe(false);
+  });
+});
+
+describe("upgradeToHttps — сохранённый http:// публичного адреса", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ["http://wesetup.ru", "https://wesetup.ru"],
+    ["http://example.com:80/api", "https://example.com/api"],
+    ["http://example.com:8443", "https://example.com:8443"],
+    ["https://wesetup.ru", "https://wesetup.ru"],
+  ])("production: %s → %s", (from, to) => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(upgradeToHttps(from)).toBe(to);
+    expect(isPublicHttpsUrl(upgradeToHttps(from))).toBe(true);
+  });
+
+  it.each(["http://127.0.0.1:3000", "http://localhost", "http://192.168.1.5", "http://169.254.169.254", "http://[::1]", "http://myhost", "ftp://example.com", "wesetup.ru"])(
+    "внутренние и неверные не меняются и отклоняются: %s",
+    (value) => {
+      vi.stubEnv("NODE_ENV", "production");
+      expect(upgradeToHttps(value)).toBe(value);
+      expect(isPublicHttpsUrl(value)).toBe(false);
+    },
+  );
+
+  it("вне production http остаётся как есть", () => {
+    vi.stubEnv("NODE_ENV", "test");
+    expect(upgradeToHttps("http://example.com")).toBe("http://example.com");
   });
 });

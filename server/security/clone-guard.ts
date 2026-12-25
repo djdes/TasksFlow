@@ -1,8 +1,10 @@
 /**
- * Защита сервиса от копирования: когда обычный пользователь кабинета ведёт
- * себя как программа обхода (clone-score.ts), просим подтвердить личность
- * кодом из письма (или Telegram). Касается только cookie-сессий: API-ключи,
- * вебхуки, бот, root и «войти как» не затрагиваются.
+ * Защита сервиса от копирования: когда в сессии обычного пользователя
+ * кабинета видны признаки программы обхода (clone-score.ts), просим
+ * подтвердить личность кодом из письма (или Telegram). Одно поведение
+ * (много разделов, быстро, мало нажатий) не блокирует — только сообщаем
+ * владельцу. Касается только cookie-сессий: API-ключи, вебхуки, бот, root и
+ * «войти как» не затрагиваются.
  *
  * ANTI_CLONE_MODE = off | observe (только журнал) | enforce; по умолчанию
  * enforce в production и off в остальных случаях.
@@ -23,7 +25,7 @@ import { sendOwnerAlert } from "../owner-alert";
 import { storage } from "../storage";
 import { getTelegramRuntime } from "../telegram";
 import { maskEmail } from "./mask";
-import { isAutomationUa, parseSignals, scoreHits, sectionOf, THRESHOLD, WINDOW_MS, type Hit } from "./clone-score";
+import { isAutomationUa, isBrowserRequest, parseSignals, scoreHits, sectionOf, THRESHOLD, WINDOW_MS, type Hit } from "./clone-score";
 
 type Mode = "off" | "observe" | "enforce";
 type Delivery = { channel: "email" | "telegram"; hint: string };
@@ -50,6 +52,7 @@ type Account = {
   skipUntil: number;
   throttledAt: number;
   alertedAt: number;
+  softAlertedAt: number;
 };
 
 const accounts = new Map<number, Account>();
@@ -58,6 +61,9 @@ const accounts = new Map<number, Account>();
 export function resetCloneGuard(): void {
   accounts.clear();
 }
+
+/** Признаки программы: только с ними просим код. Одно поведение — только сообщаем. */
+const HARD_REASONS = new Set(["trap", "automation_ua", "webdriver", "script_crawl"]);
 
 export function antiCloneMode(): Mode {
   const mode = process.env.ANTI_CLONE_MODE?.trim().toLowerCase();
@@ -73,7 +79,7 @@ function allowListed(userId: number): boolean {
 function accountOf(userId: number): Account {
   let account = accounts.get(userId);
   if (account) accounts.delete(userId);
-  else account = { hits: [], challenge: null, code: null, sends: [], clearedUntil: 0, skipUntil: 0, throttledAt: 0, alertedAt: 0 };
+  else account = { hits: [], challenge: null, code: null, sends: [], clearedUntil: 0, skipUntil: 0, throttledAt: 0, alertedAt: 0, softAlertedAt: 0 };
   accounts.set(userId, account);
   if (accounts.size > MAX_ACCOUNTS) accounts.delete(accounts.keys().next().value!);
   return account;
@@ -108,6 +114,7 @@ function record(account: Account, req: Request, now: number, extra: Partial<Hit>
     webdriver: signals?.webdriver ?? false,
     human: signals ? signals.human : null,
     trap: false,
+    browser: isBrowserRequest(req.headers),
     ...extra,
   });
   account.hits = account.hits.filter((h) => h.at > now - WINDOW_MS).slice(-MAX_HITS);
@@ -123,6 +130,20 @@ function alertOwner(userId: number, account: Account, text: string): void {
   if (now - account.alertedAt < 24 * HOUR) return;
   account.alertedAt = now;
   void sendOwnerAlert(`TasksFlow, защита от копирования: ${text} (аккаунт #${userId})`);
+}
+
+/**
+ * Обход без признаков автоматизации: пишем в журнал и сообщаем владельцу
+ * сервиса. О его собственном обходе не сообщаем; не узнали, кто это, — сообщаем.
+ */
+async function reportSoftCrawl(userId: number, reasons: string[], info: ReturnType<typeof logInfo>): Promise<void> {
+  logger.warn(info, "[anti-clone] обход без признаков автоматизации, не блокируем");
+  try {
+    if ((await storage.getUserById(userId))?.isRoot) return;
+  } catch (err) {
+    logger.warn({ userId, err }, "[anti-clone] не удалось проверить, чей это обход");
+  }
+  await sendOwnerAlert(`TasksFlow, защита от копирования: быстрый обход кабинета (${reasons.join(", ")}), не заблокирован (аккаунт #${userId})`);
 }
 
 function block(res: Response, challenge: Delivery) {
@@ -223,6 +244,17 @@ export function cloneGuard(req: Request, res: Response, next: NextFunction): voi
     const { total, reasons } = scoreHits(account.hits, now, cleared);
     if (total < THRESHOLD) return next();
 
+    // Много разделов, быстро и почти без нажатий бывает и у человека (или в
+    // старой вкладке без счётчика): сообщаем владельцу, но не блокируем.
+    if (!reasons.some((r) => HARD_REASONS.has(r))) {
+      if (now - account.softAlertedAt >= 24 * HOUR) {
+        account.softAlertedAt = now;
+        // Сообщение уходит в фоне — запрос не ждёт.
+        void reportSoftCrawl(userId, reasons, logInfo(req, userId, reasons));
+      }
+      return next();
+    }
+
     if (cleared) {
       // Личность уже подтверждена, а автоматизация продолжается — замедляем.
       logger.debug(logInfo(req, userId, reasons), "[anti-clone] замедляем");
@@ -253,7 +285,11 @@ export function registerCloneGuardRoutes(app: Express): void {
   app.get("/api/security/full-export", (req, res) => {
     try {
       const userId = sessionUserId(req);
-      if (antiCloneMode() !== "off" && userId !== null && !allowListed(userId)) {
+      // Cookie уходит и по ссылке с чужого сайта или из письма (SameSite=Lax):
+      // считаем только переход изнутри кабинета и запрос без этого заголовка.
+      const site = req.headers["sec-fetch-site"];
+      const inside = !site || site === "same-origin";
+      if (inside && antiCloneMode() !== "off" && userId !== null && !allowListed(userId)) {
         record(accountOf(userId), req, Date.now(), { trap: true });
         logger.warn(logInfo(req, userId, ["trap"]), "[anti-clone] переход по ссылке-приманке");
       }

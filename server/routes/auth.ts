@@ -33,20 +33,37 @@ import { getPublicTasksflowBaseUrl } from "../public-urls";
 import { accessWithApproval, isPrivilegedAccount } from "../access";
 import { notifyPrefsInputSchema, parseNotifyPrefs } from "@shared/notify";
 import { getTelegramRuntime } from "../telegram";
+import { loadTelegramConfig } from "../telegram/config";
 import { maskEmail } from "../security/mask";
 import { notifyCompanyAdmins } from "../security/notify-admins";
 import { requireAuth, canResetPinByEmail, destroySession, signOutUser } from "./common";
 import type { Request } from "express";
 import type { User } from "@shared/schema";
 
-const PIN_CLAIM_DENIED =
-  "Для этого аккаунта PIN по одному номеру телефона не задаётся. Войдите по email на главной странице или попросите другого администратора компании задать вам PIN. Не получается — напишите на support@tasksflow.ru.";
 const PIN_CLAIM_TELEGRAM =
   "Для этого аккаунта PIN по одному номеру телефона не задаётся. Мы отправили ссылку для входа вам в Telegram.";
+// Ответ виден без входа — сам адрес не называем.
+const PIN_CLAIM_EMAIL =
+  "Для этого аккаунта PIN по одному номеру телефона не задаётся. Мы отправили ссылку для входа на почту этого аккаунта. Нет доступа к почте — попросите другого администратора компании задать вам PIN. Не получается — напишите на support@tasksflow.ru.";
+const PIN_CLAIM_SEND_FAILED =
+  "Не удалось отправить ссылку для входа. Попробуйте ещё раз чуть позже или попросите другого администратора компании задать вам PIN. Не получается — напишите на support@tasksflow.ru.";
 
 /** Ссылка из Telegram живёт меньше письма: её открывают сразу. */
 const TG_LINK_TTL_SEC = 30 * 60;
 const TG_LINK_COOLDOWN_SEC = 5 * 60;
+/** Ссылку входа по одному номеру шлём не чаще раза в минуту на аккаунт. */
+const LINK_RESEND_MS = 60_000;
+
+type LinkChannel = "telegram" | "email";
+
+/** Есть ли личный чат с ботом, куда можно написать. */
+function hasTelegramChat(user: User): boolean {
+  if (!user.tgChatId || !user.tgStartedAt) return false;
+  if (getTelegramRuntime()) return true;
+  // Бот настроен, но ещё не подключился: это временный сбой, а не отсутствие канала.
+  const config = loadTelegramConfig();
+  return config !== null && config.mode !== "off";
+}
 
 export function registerAuthRoutes(app: Express): void {
   const tgLinkSentAt = new Map<number, number>();
@@ -73,6 +90,39 @@ export function registerAuthRoutes(app: Express): void {
     }
   }
 
+  async function deliverLoginLink(req: Request, user: User): Promise<LinkChannel | null> {
+    if (await sendTelegramLoginLink(req, user)) return "telegram";
+    if (!user.email) return null;
+    try {
+      const token = generateMagicToken();
+      await storage.setMagicToken(user.id, token, nowSec() + MAGIC_TTL_SEC);
+      await sendMail({
+        to: user.email,
+        kind: "login-link",
+        data: { email: user.email, magicUrl: `${getPublicTasksflowBaseUrl(req)}/api/auth/magic/${token}` },
+      });
+      return "email";
+    } catch (err) {
+      console.error("[auth] login-link mail failed", err instanceof Error ? err.message : err);
+      return null;
+    }
+  }
+
+  // Повторы и параллельные запросы в течение минуты получают итог уже идущей отправки.
+  const linkSends = new Map<number, { at: number; result: Promise<LinkChannel | null> }>();
+
+  function sendLoginLink(req: Request, user: User): Promise<LinkChannel | null> {
+    const last = linkSends.get(user.id);
+    if (last && Date.now() - last.at < LINK_RESEND_MS) return last.result;
+    const result = deliverLoginLink(req, user).then((channel) => {
+      // Неудачную отправку можно повторить сразу.
+      if (!channel) linkSends.delete(user.id);
+      return channel;
+    });
+    linkSends.set(user.id, { at: Date.now(), result });
+    return result;
+  }
+
   // Auth
   // Вход по телефону — в два шага: номер, затем PIN. Без PIN ответ
   // говорит, какой шаг дальше: { step: "pin" } — ввести PIN,
@@ -97,12 +147,18 @@ export function registerAuthRoutes(app: Express): void {
       if (!user.pinHash) {
         // Первый PIN по одному номеру задаёт только обычный сотрудник:
         // зная телефон администратора или руководителя, войти нельзя.
-        if (await isPrivilegedAccount(user)) {
-          const sent = await sendTelegramLoginLink(req, user);
+        // Отказываем, только когда есть другой путь входа: без почты и
+        // Telegram аккаунт остался бы закрытым. Если отправить ссылку не
+        // вышло, PIN по номеру всё равно не задаём — пусть повторят.
+        if ((await isPrivilegedAccount(user)) && (user.email || hasTelegramChat(user))) {
+          const channel = await sendLoginLink(req, user);
+          if (!channel) {
+            return res.status(503).json({ code: "login_link_failed", field: "phone", message: PIN_CLAIM_SEND_FAILED });
+          }
           return res.status(403).json({
             code: "pin_claim_forbidden",
             field: "phone",
-            message: sent ? PIN_CLAIM_TELEGRAM : PIN_CLAIM_DENIED,
+            message: channel === "telegram" ? PIN_CLAIM_TELEGRAM : PIN_CLAIM_EMAIL,
           });
         }
         if (!input.pin) return res.json({ step: "setup" });

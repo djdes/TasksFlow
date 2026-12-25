@@ -31,6 +31,11 @@ export function sectionOf(path: string): string | null {
   return (first === "admin" || first === "root") && second ? `${first}/${second}` : first;
 }
 
+/** Sec-Fetch-Site браузер добавляет сам; один Sec-Fetch-Mode бывает и без браузера. */
+export function isBrowserRequest(headers: Record<string, unknown>): boolean {
+  return typeof headers["sec-fetch-site"] === "string";
+}
+
 /** Заголовок клиента `X-UI-Signals: w=0;h=12` (client/src/lib/human-check.ts). */
 export function parseSignals(header: unknown): { webdriver: boolean; human: number } | null {
   if (typeof header !== "string") return null;
@@ -46,6 +51,8 @@ export type Hit = {
   /** Нажатия и движения с прошлого запроса; null — заголовка клиента не было. */
   human: number | null;
   trap: boolean;
+  /** Запрос пришёл из браузера (есть Sec-Fetch-Site). */
+  browser: boolean;
 };
 
 /** `cleared` — человек уже подтвердил себя кодом: обход разделов не в счёт. */
@@ -63,6 +70,10 @@ export function scoreHits(hits: Hit[], now: number, cleared: boolean): { total: 
   if (!cleared) {
     if (sections >= SECTIONS_HIGH) reasons.push(["breadth_high", 45]);
     else if (sections >= SECTIONS_MID) reasons.push(["breadth_mid", 25]);
+    // Широкий обход считаем отдельно по запросам, пришедшим ни из кабинета, ни
+    // из браузера: остальные запросы того же аккаунта его не отменяют.
+    const bare = new Set(recent.filter((h) => !h.browser && h.human === null).map((h) => h.section).filter(Boolean));
+    if (bare.size >= SECTIONS_HIGH) reasons.push(["script_crawl", 70]);
     const burst = new Set(recent.filter((h) => h.at > now - BURST_MS).map((h) => h.section).filter(Boolean));
     if (burst.size >= BURST_SECTIONS) reasons.push(["burst", 30]);
     if (!signalled && recent.length >= NO_SIGNALS_REQUESTS) reasons.push(["no_client_signals", 30]);
