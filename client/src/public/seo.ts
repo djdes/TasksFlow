@@ -9,6 +9,7 @@ import { clusterTitle } from "./clusters";
 import type { BlogIndexData, ArticleData, LegalData, LandingData, PostFull } from "./types";
 import { DEFAULT_PRICES, priceFor, type PlanPrice } from "@shared/billing";
 import { PLANS } from "@shared/plans";
+import { landingFaqWithPrice } from "./landing-faq";
 import { OVERVIEW_TAGLINE, OVERVIEW_WHAT, plain } from "./landing/overview-content";
 import { PROMO_VIDEO } from "./promo-video.generated";
 import { INDUSTRIES, INDUSTRIES_LEAD, INDUSTRIES_PATH, INDUSTRIES_TITLE, INDUSTRY_BY_SLUG, industryPath } from "./industries";
@@ -236,6 +237,8 @@ export function buildHead(route: MatchedRoute, data: unknown, origin: string): s
           organizationLd(origin),
           softwareApplicationLd(origin, (data as LandingData | undefined)?.prices ?? undefined),
           promoVideoLd(origin),
+          // Вопросы — ровно те, что видны в блоке FAQ главной (тот же текст, та же цена).
+          faqLd(landingFaqWithPrice((data as LandingData | undefined)?.prices ?? DEFAULT_PRICES, (data as LandingData | undefined)?.promotion ?? null)),
         ],
       });
 
